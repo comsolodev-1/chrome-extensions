@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "AdShield",
+  "version": "1.1.0",
+  "description": "Blocks ads, popups, popunders and click-hijack overlays, built for streaming sites.",
+  "minimum_chrome_version": "111",
+  "permissions": ["declarativeNetRequest", "storage", "scripting", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "AdShield" },
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "ads", "enabled": true, "path": "rules.json" }
+    ]
+  },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

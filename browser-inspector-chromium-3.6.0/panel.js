@@ -3,9 +3,11 @@
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dt = chrome.devtools;
+const SD = (simple, dev) => '<span class="s">' + simple + '</span><span class="d">' + dev + '</span>'; // both arguments must already be HTML-safe
+const T = (simple, dev) => S.mode === 'simple' ? simple : dev;
 const BROWSER = (() => { const ua = navigator.userAgent; if (/Firefox\//.test(ua)) return 'Firefox'; if (/Edg\//.test(ua)) return 'Edge'; if (/OPR\//.test(ua)) return 'Opera'; if (/Vivaldi/.test(ua)) return 'Vivaldi';
   if (navigator.brave) return 'Brave'; if (/Chrome\//.test(ua)) return 'Chrome'; if (/Safari\//.test(ua)) return 'Safari'; return 'Browser'; })();
-const S = {view:'home',reqs:[],seen:new Set(),rid:0,logs:[],sid:'',seq:0,netFilter:'all',logFilter:'all',dataTab:'local',
+const S = {mode:'simple',view:'home',reqs:[],seen:new Set(),rid:0,logs:[],sid:'',seq:0,netFilter:'all',logFilter:'all',dataTab:'local',
   children:{},open:new Set(['0']),selPath:null,changes:{},pageUrl:'',pageHost:'',selReq:null,lastPickAt:0,armed:false,storage:null,cookies:[]};
 const fmtBytes = b => !b ? '0 B' : b < 1024 ? b + ' B' : b < 1048576 ? (b/1024).toFixed(1) + ' KB' : (b/1048576).toFixed(2) + ' MB';
 const fmtMs = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms/1000).toFixed(1) + ' s';
@@ -195,6 +197,9 @@ function groupOf(rt, mime) {
   if (mime.indexOf('javascript') >= 0) return 'script'; if (mime.indexOf('html') >= 0) return 'doc'; if (mime.indexOf('json') >= 0) return 'data';
   return 'other';
 }
+const PLAIN_STATUS = {200:'Loaded',201:'Created',204:'Loaded (empty)',206:'Loaded (partial)',301:'Moved',302:'Redirected',304:'Loaded from cache',307:'Redirected',308:'Moved',400:'Bad request',401:'Login needed',403:'Not allowed',404:'Not found',405:'Not allowed',429:'Too many requests',500:'Server error',502:'Server error',503:'Server unavailable',504:'Timed out'};
+const GROUP_PLAIN = {doc:'Page',style:'Style sheet',script:'Script',image:'Image',font:'Font',data:'Data',other:'Other'};
+function statusPlain(s) { if (PLAIN_STATUS[s]) return PLAIN_STATUS[s]; if (!s) return 'Failed to load'; if (s < 300) return 'Loaded'; if (s < 400) return 'Redirected'; if (s < 500) return 'Request problem'; return 'Server error'; }
 function statusInfo(s) {
   const m = {200:['OK','good','Loaded successfully.'],201:['Created','good','The server created something new.'],204:['No Content','good','It worked; there was nothing to send back.'],
     206:['Partial Content','good','Part of a file was sent (normal for video and audio).'],301:['Moved Permanently','warn','This address moved for good; the browser followed it.'],
@@ -232,7 +237,7 @@ function copyText(text) {
   const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0;height:1px';
   document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok;
 }
-function flashBtn(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => { btn.textContent = old; }, 1300); }
+function flashBtn(btn, text) { const old = btn.innerHTML; btn.textContent = text; setTimeout(() => { btn.innerHTML = old; }, 1300); }
 
 /* ===== navigation ===== */
 const loaders = {help: () => {}, home: refreshHome, pick: initPick, downloads: renderNet, files: loadFiles, messages: () => { pollLogs(); renderLogs(); }, data: loadData, speed: measureSpeed, safety: runSafety};
@@ -243,67 +248,87 @@ function setView(n) {
 }
 document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 $('refresh-all').addEventListener('click', () => loaders[S.view]());
-$('adv-toggle').addEventListener('change', e => document.body.classList.toggle('show-adv', e.target.checked));
+function applyMode() {
+  const simple = S.mode === 'simple';
+  document.body.classList.toggle('simple', simple); document.body.classList.toggle('show-adv', !simple);
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
+  $('net-search').placeholder = T('Search files by name', 'Filter by name, host or status'); $('file-search').placeholder = T('Search files by name', 'Filter files');
+  $('chat-input').placeholder = T('Ask a question, for example: why is this image not showing?', 'Ask a question, for example: why is this request failing?');
+}
+document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.mode; applyMode(); try { chrome.storage.local.set({ei_mode: S.mode}); } catch (e) {} }));
+document.querySelectorAll('.qcard').forEach(b => b.addEventListener('click', () => { if (b.dataset.filter) S.netFilter = b.dataset.filter; setView(b.dataset.go); if (b.dataset.pick) setTimeout(() => $('pick-btn').click(), 250); }));
+$('tree-toggle').addEventListener('click', e => { document.body.classList.toggle('show-tree'); e.currentTarget.classList.toggle('active'); });
+applyMode();
+try { chrome.storage.local.get('ei_mode', r => { if (r && r.ei_mode && r.ei_mode !== S.mode) { S.mode = r.ei_mode; applyMode(); } }); } catch (e) {}
 try { document.documentElement.dataset.theme = dt.panels.themeName === 'dark' ? 'dark' : 'light'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
 
 /* ===== home: page health ===== */
 function buildIssues(info, a) {
   const issues = [], goods = [];
-  const add = (sev, icon, title, why, fix, list) => issues.push({sev, icon, title, why, fix, list});
+  const add = (sev, title, why, fix, list, p) => issues.push({sev, title, why, fix, list, p: p || [title, why, fix]});
+  const good = (d, p) => goods.push([d, p || d]);
+  const n = (k, one, many) => k + (k === 1 ? one : many);
   const local = /^(localhost|127\.|\[::1\])/.test(info.host) || (info.protocol !== 'http:' && info.protocol !== 'https:');
-  if (info.protocol === 'https:') goods.push('Served over HTTPS');
-  else if (!local) add('warn', '', 'Page is not served over HTTPS', 'Traffic is unencrypted and can be read or modified in transit.', 'Serve the site over HTTPS.');
-  if (a.mixed.length) add('bad', '', 'Mixed content on an HTTPS page', 'HTTP subresources may be blocked and weaken transport security.', 'Load these resources over https://.', a.mixed);
-  else if (info.protocol === 'https:') goods.push('No mixed content');
+  if (info.protocol === 'https:') good('Served over HTTPS', 'The connection is secure');
+  else if (!local) add('warn', 'Page is not served over HTTPS', 'Traffic is unencrypted and can be read or modified in transit.', 'Serve the site over HTTPS.', null, ["This page isn't using a secure connection", 'Anything you type or receive can be read by others on the same network.', 'Ask the site owner to switch the site to HTTPS.']);
+  if (a.mixed.length) add('bad', 'Mixed content on an HTTPS page', 'HTTP subresources may be blocked and weaken transport security.', 'Load these resources over https://.', a.mixed, ['A secure page is loading insecure files', "Browsers may block these, and they weaken the page's safety.", 'Change those addresses from http:// to https://.']);
+  else if (info.protocol === 'https:') good('No mixed content', 'No insecure files mixed into the secure page');
   const failed = S.reqs.filter(r => (r.status === 0 || r.status >= 400) && !/^(data|blob|chrome-extension):/.test(r.url));
-  if (failed.length) add('bad', '', failed.length + (failed.length === 1 ? ' request' : ' requests') + ' failed', 'Content or functionality depending on these resources may be missing.', 'Open Network and select the Issues filter.', failed.slice(0, 5).map(r => r.status + ': ' + nameOf(r.url)));
-  else if (S.reqs.length) goods.push('All requests succeeded');
+  if (failed.length) add('bad', n(failed.length, ' request failed', ' requests failed'), 'Content or functionality depending on these resources may be missing.', 'Open Network and select the Issues filter.', failed.slice(0, 5).map(r => r.status + ': ' + nameOf(r.url)),
+    [n(failed.length, ' file failed to load', ' files failed to load'), 'Parts of the page may be missing or broken (images, styles or features).', 'Open Network, then choose the Problems filter to see which ones.']);
+  else if (S.reqs.length) good('All requests succeeded', 'Every file loaded successfully');
   const errs = S.logs.filter(l => l.level === 'error');
-  if (errs.length) add('bad', '', errs.length + (errs.length === 1 ? ' console error' : ' console errors'), 'Uncaught errors or logged failures in the page scripts.', 'Open Console for details and notes.', errs.slice(-3).map(l => l.msg.slice(0, 110)));
-  else goods.push('No console errors recorded');
+  if (errs.length) add('bad', n(errs.length, ' console error', ' console errors'), 'Uncaught errors or logged failures in the page scripts.', 'Open Console for details and notes.', errs.slice(-3).map(l => l.msg.slice(0, 110)),
+    [n(errs.length, " error in the page's code", " errors in the page's code"), "Something in the page's scripts broke, so a feature may not work.", 'Open Console to see what happened, with explanations.']);
+  else good('No console errors recorded', 'No code errors seen so far');
   const slow = S.reqs.filter(r => r.time > 1000);
-  if (slow.length) add('warn', '', slow.length + (slow.length === 1 ? ' request' : ' requests') + ' over 1 s', 'Slow requests delay rendering and interaction.', 'Compress, cache, defer or load them lazily.', slow.slice(0, 4).map(r => fmtMs(r.time) + ': ' + nameOf(r.url)));
-  else if (S.reqs.length) goods.push('No slow requests');
-  if (a.bigImgs.length) add('warn', '', a.bigImgs.length + ' oversized ' + (a.bigImgs.length === 1 ? 'image' : 'images') + ' (over 500 KB)', 'Large images increase transfer size and delay rendering.', 'Resize and compress; consider WebP or AVIF.', a.bigImgs.map(i => fmtBytes(i.size) + ': ' + nameOf(i.url)));
-  else goods.push('No oversized images');
-  if (a.noAlt) add('warn', '', a.noAlt + (a.noAlt === 1 ? ' image has' : ' images have') + ' no alt attribute', 'Assistive technology cannot describe them, and search engines cannot index their content.', 'Add alt text, or alt="" for decorative images.');
-  else if (a.imgCount) goods.push('All images have alt attributes');
-  if (!a.hasTitle) add('warn', '', 'Missing <title>', 'Tabs, bookmarks and search results have no label for the page.', 'Add a <title> element.'); else goods.push('Has a <title>');
-  if (!a.hasViewport) add('warn', '', 'Missing viewport meta tag', 'Mobile browsers render the page at desktop width.', 'Add <meta name="viewport" content="width=device-width, initial-scale=1">.'); else goods.push('Viewport meta tag present');
-  if (!a.hasLang) add('info', '', 'Missing lang attribute on <html>', 'Screen readers and translation tools must guess the language.', 'Add lang="en" (or the correct language code).'); else goods.push('Document language declared');
-  if (!a.hasDescription) add('info', '', 'Missing meta description', 'Search engines will generate their own snippet.', 'Add <meta name="description" content="…">.'); else goods.push('Meta description present');
-  if (info.dom > 3000) add('warn', '', 'Large DOM (' + info.dom.toLocaleString() + ' nodes)', 'Large DOMs increase memory use and slow style and layout work.', 'Reduce nesting, paginate, or virtualize long lists.');
-  else if (info.dom > 1500) add('info', '', 'DOM is moderately large (' + info.dom.toLocaleString() + ' nodes)', 'Within limits, but worth monitoring.', '');
-  else goods.push('DOM size within limits');
+  if (slow.length) add('warn', n(slow.length, ' request over 1 s', ' requests over 1 s'), 'Slow requests delay rendering and interaction.', 'Compress, cache, defer or load them lazily.', slow.slice(0, 4).map(r => fmtMs(r.time) + ': ' + nameOf(r.url)),
+    [n(slow.length, ' file was slow (over 1 second)', ' files were slow (over 1 second)'), 'Slow files make the page feel sluggish.', 'Compress them, cache them, or load them later.']);
+  else if (S.reqs.length) good('No slow requests', 'No slow downloads');
+  if (a.bigImgs.length) add('warn', a.bigImgs.length + ' oversized ' + (a.bigImgs.length === 1 ? 'image' : 'images') + ' (over 500 KB)', 'Large images increase transfer size and delay rendering.', 'Resize and compress; consider WebP or AVIF.', a.bigImgs.map(i => fmtBytes(i.size) + ': ' + nameOf(i.url)),
+    ['Very large ' + (a.bigImgs.length === 1 ? 'image' : 'images') + ' (' + a.bigImgs.length + ')', 'Big pictures use lots of data and slow the page down.', 'Resize and compress them (WebP or AVIF are smaller).']);
+  else good('No oversized images', 'No oversized images');
+  if (a.noAlt) add('warn', n(a.noAlt, ' image has no alt attribute', ' images have no alt attribute'), 'Assistive technology cannot describe them, and search engines cannot index their content.', 'Add alt text, or alt="" for decorative images.', null,
+    [n(a.noAlt, ' image has', ' images have') + ' no description (alt text)', "Screen readers can't describe them to people who are blind, and search engines miss them.", 'Add a short description to each image (leave it empty for purely decorative ones).']);
+  else if (a.imgCount) good('All images have alt attributes', 'All images have descriptions');
+  if (!a.hasTitle) add('warn', 'Missing <title>', 'Tabs, bookmarks and search results have no label for the page.', 'Add a <title> element.', null, ['The page has no title', 'The browser tab and search results will show a blank or raw address.', 'Add a title to the page.']); else good('Has a <title>', 'The page has a title');
+  if (!a.hasViewport) add('warn', 'Missing viewport meta tag', 'Mobile browsers render the page at desktop width.', 'Add <meta name="viewport" content="width=device-width, initial-scale=1">.', null, ["The page isn't set up for phones", 'It may look tiny and zoomed-out on mobile.', 'Add the standard mobile "viewport" setting to the page.']); else good('Viewport meta tag present', 'Set up for mobile screens');
+  if (!a.hasLang) add('info', 'Missing lang attribute on <html>', 'Screen readers and translation tools must guess the language.', 'Add lang="en" (or the correct language code).', null, ["The page doesn't say what language it's in", 'Translation tools and screen readers have to guess.', 'Add the language (for example en) to the page.']); else good('Document language declared', 'Page language is declared');
+  if (!a.hasDescription) add('info', 'Missing meta description', 'Search engines will generate their own snippet.', 'Add <meta name="description" content="…">.', null, ['No search-result description', 'Search engines will make up their own summary.', 'Add a short description to the page.']); else good('Meta description present', 'Has a search description');
+  if (info.dom > 3000) add('warn', 'Large DOM (' + info.dom.toLocaleString() + ' nodes)', 'Large DOMs increase memory use and slow style and layout work.', 'Reduce nesting, paginate, or virtualize long lists.', null, ['The page is very large (' + info.dom.toLocaleString() + ' elements)', 'Huge pages use more memory and respond slowly.', 'Break it into smaller parts or load content only when needed.']);
+  else if (info.dom > 1500) add('info', 'DOM is moderately large (' + info.dom.toLocaleString() + ' nodes)', 'Within limits, but worth monitoring.', '', null, ['The page is fairly large (' + info.dom.toLocaleString() + ' elements)', 'Not a problem yet, but worth keeping an eye on.', '']);
+  else good('DOM size within limits', 'A reasonable page size');
   const total = S.reqs.reduce((s, r) => s + r.size, 0);
-  if (total > 3145728) add('warn', '', 'High transfer size (' + fmtBytes(total) + ')', 'Large payloads are costly on slow or metered connections.', 'Compress assets, remove unused scripts and enable caching.');
+  if (total > 3145728) add('warn', 'High transfer size (' + fmtBytes(total) + ')', 'Large payloads are costly on slow or metered connections.', 'Compress assets, remove unused scripts and enable caching.', null, ['Heavy page: ' + fmtBytes(total) + ' downloaded', 'That is a lot of data, especially on mobile connections.', 'Compress images, remove unused scripts and turn on caching.']);
   const tp = Object.keys(a.thirdParty).length;
-  if (tp > 10) add('info', '', tp + ' third-party hosts', 'Each external host adds connection overhead and can observe visitors.', 'Remove services that are no longer needed.', Object.keys(a.thirdParty).slice(0, 6));
+  if (tp > 10) add('info', tp + ' third-party hosts', 'Each external host adds connection overhead and can observe visitors.', 'Remove services that are no longer needed.', Object.keys(a.thirdParty).slice(0, 6), ['Files come from ' + tp + ' other websites', 'Each outside service can slow the page and see your visitors.', 'Remove services you no longer use.']);
   return {issues, goods};
 }
 async function refreshHomeInner() {
   const info = await run(pg_info);
   if (bad(info)) {
     $('target-url').textContent = "Page not inspectable (browser-internal pages and extension stores are blocked).";
-    $('home-headline').textContent = 'Page not inspectable'; $('home-sub').textContent = 'The browser does not allow extensions on this type of page (internal pages, extension stores).';
+    $('home-headline').innerHTML = SD("This page can't be inspected", 'Page not inspectable'); $('home-sub').innerHTML = SD("Your browser doesn't let extensions look at this kind of page (settings pages and extension stores). Open a regular website instead.", 'The browser does not allow extensions on this type of page (internal pages, extension stores).');
     $('ring-wrap').innerHTML = ''; $('issues').innerHTML = '<div class="empty">Open a regular website and reopen DevTools.</div>'; return;
   }
   S.pageUrl = info.url; S.pageHost = info.host; S.pageTitle = info.title; regroup(); $('target-url').textContent = info.url;
   $('m-title').textContent = info.title || '(no title)'; $('m-title').title = info.title;
   $('m-dom').textContent = info.dom.toLocaleString(); $('m-viewport').textContent = info.w + ' × ' + info.h;
-  $('m-ready').textContent = info.state;
+  $('m-ready').innerHTML = SD(({loading: 'Still loading', interactive: 'Almost ready', complete: 'Fully loaded'})[info.state] || esc(info.state), esc(info.state));
   const a = await run(pg_audit); if (bad(a)) { $('issues').innerHTML = '<div class="empty">The page check failed: ' + esc(a.__error || 'unknown error') + '</div>'; return; }
   const {issues, goods} = buildIssues(info, a);
   const w = {bad: 15, warn: 6, info: 2}; let score = 100; issues.forEach(i => { score -= w[i.sev]; }); score = Math.max(0, score);
   const color = score >= 85 ? 'var(--green)' : score >= 60 ? 'var(--yellow)' : 'var(--red)';
   $('ring-wrap').innerHTML = '<div class="ring" style="--pct:' + score + ';--ringc:' + color + '"><b>' + score + '</b></div>';
   const serious = issues.filter(i => i.sev === 'bad').length;
-  $('home-headline').textContent = !issues.length ? 'No issues found' : serious ? serious + (serious === 1 ? ' error' : ' errors') + ' found' : issues.length + (issues.length === 1 ? ' warning' : ' warnings');
-  $('home-sub').textContent = 'Score out of 100, weighted by severity. Reload with this panel open for complete network and console data.';
+  const verdict = score >= 85 ? 'good' : score >= 60 ? 'fair' : 'needs work';
+  const nIss = issues.length;
+  $('home-headline').innerHTML = !nIss ? SD('No problems found', 'No issues found') : serious ? SD(serious + (serious === 1 ? ' problem needs attention' : ' problems need attention'), serious + (serious === 1 ? ' error' : ' errors') + ' found') : SD(nIss + (nIss === 1 ? ' thing could be improved' : ' things could be improved'), nIss + (nIss === 1 ? ' warning' : ' warnings'));
+  $('home-sub').innerHTML = SD('Health score: ' + score + ' out of 100 (' + verdict + '). Higher is better. For the most complete results, reload the page while this panel is open.', 'Score out of 100, weighted by severity. Reload with this panel open for complete network and console data.');
   const order = {bad: 0, warn: 1, info: 2}; issues.sort((x, y) => order[x.sev] - order[y.sev]); S.lastIssues = issues; S.health = score;
-  $('issues').innerHTML = issues.length ? issues.map(i => '<div class="issue ' + i.sev + '"><span class="sev">' + ({bad: 'Error', warn: 'Warning', info: 'Info'})[i.sev] + '</span><div><b>' + esc(i.title) + '</b><p>' + esc(i.why) + '</p>' +
-    (i.fix ? '<p class="fix"><b>Recommendation:</b> ' + esc(i.fix) + '</p>' : '') + (i.list && i.list.length ? '<ul>' + i.list.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</div></div>').join('') : '<div class="empty">No findings.</div>';
-  $('goods-summary').textContent = goods.length + ' checks passed'; $('goods').innerHTML = goods.map(g => '<div>' + esc(g) + '</div>').join('');
+  $('issues').innerHTML = issues.length ? issues.map(i => '<div class="issue ' + i.sev + '"><span class="sev">' + ({bad: SD('Problem', 'Error'), warn: 'Warning', info: SD('Tip', 'Info')})[i.sev] + '</span><div><b>' + SD(esc(i.p[0]), esc(i.title)) + '</b><p>' + SD(esc(i.p[1]), esc(i.why)) + '</p>' +
+    (i.fix || i.p[2] ? '<p class="fix"><b>' + SD('How to fix:', 'Recommendation:') + '</b> ' + SD(esc(i.p[2]), esc(i.fix)) + '</p>' : '') + (i.list && i.list.length ? '<ul>' + i.list.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</div></div>').join('') : '<div class="empty">' + SD('Nothing to fix. This page looks healthy.', 'No findings.') + '</div>';
+  $('goods-summary').innerHTML = SD(goods.length + ' things look fine', goods.length + ' checks passed'); $('goods').innerHTML = goods.map(g => '<div>' + SD(esc(g[1]), esc(g[0])) + '</div>').join('');
 }
 async function refreshHome() {
   $('view-home').classList.add('refreshing');
@@ -356,21 +381,25 @@ function renderCard(d) {
   const c = toHex(d.color), bg = toHex(d.bg);
   const ctl = (label, input, out) => '<label class="ctl"><span>' + label + '</span>' + input + (out ? '<output>' + out + '</output>' : '<i></i>') + '</label>';
   const attrRows = Object.keys(d.attrs).map(k => '<div class="row"><span class="key">' + esc(k) + '</span><span class="value">' + esc(d.attrs[k]) + '</span></div>').join('');
+  const idPart = d.id ? ' <span class="an">id</span>=<span class="av">"' + esc(d.id) + '"</span>' : '';
+  const clsPart = d.cls ? ' <span class="an">class</span>=<span class="av">"' + esc(d.cls.slice(0, 80)) + '"</span>' : '';
   $('element-card').innerHTML =
-    '<div class="el-sel mono"><span class="tg">&lt;' + esc(d.tag) + '</span>' + (d.id ? ' <span class="an">id</span>=<span class="av">"' + esc(d.id) + '"</span>' : '') + (d.cls ? ' <span class="an">class</span>=<span class="av">"' + esc(d.cls.slice(0, 80)) + '"</span>' : '') + '<span class="tg">&gt;</span></div><div class="el-path mono">' + esc(d.path) + '</div>' +
+    '<div class="d"><div class="el-sel mono"><span class="tg">&lt;' + esc(d.tag) + '</span>' + idPart + clsPart + '<span class="tg">&gt;</span></div><div class="el-path mono">' + esc(d.path) + '</div></div>' +
+    '<div class="s el-friendly"><b>' + esc(friendlyTag(d.tag)) + '</b> <span class="muted">(' + esc(d.tag) + (d.id ? ', ' + esc(d.id) : '') + ')</span><div class="el-path">Where it is: ' + esc(d.path) + '</div></div>' +
     (d.text ? '<div class="el-text">“' + esc(d.text) + '”</div>' : '') +
-    '<div class="kv"><span>Size</span><b>' + d.w + ' × ' + d.h + ' px</b><span>Font</span><b>' + esc(d.fontFamily) + ' ' + d.fontSize + 'px</b><span>Display</span><b>' + esc(d.display) + '</b></div>' +
-    '<div class="sub-h">Box model</div>' +
-    '<div class="bm">' + layer('bm-m', 'margin', d.m, layer('bm-b', 'border', d.b, layer('bm-p', 'padding', d.p, '<div class="bm-layer bm-c">' + d.w + ' × ' + d.h + '</div>'))) + '</div>' +
-    '<div class="sub-h">Styles</div>' +
-    ctl('Color', '<input type="color" data-prop="color" value="' + c.hex + '">') +
+    '<div class="kv"><span>Size</span><b>' + d.w + ' × ' + d.h + ' px</b><span>' + SD('Text', 'Font') + '</span><b>' + esc(d.fontFamily) + ' ' + d.fontSize + 'px</b><span>' + SD('Layout', 'Display') + '</span><b>' + esc(d.display) + '</b></div>' +
+    '<div class="sub-h">' + SD('Space around it', 'Box model') + '</div>' +
+    '<div class="bm">' + layer('bm-m', SD('outside space', 'margin'), d.m, layer('bm-b', 'border', d.b, layer('bm-p', SD('inside space', 'padding'), d.p, '<div class="bm-layer bm-c">' + d.w + ' × ' + d.h + '</div>'))) + '</div>' +
+    '<div class="sub-h">' + SD('Change how it looks', 'Styles') + '</div>' +
+    ctl(SD('Text color', 'Color'), '<input type="color" data-prop="color" value="' + c.hex + '">') +
     ctl('Background', '<input type="color" data-prop="background-color" value="' + bg.hex + '">', bg.clear ? 'none' : '') +
-    ctl('Font size', '<input type="range" min="8" max="96" value="' + d.fontSize + '" data-prop="font-size" data-unit="px">', d.fontSize + 'px') +
-    ctl('Border radius', '<input type="range" min="0" max="60" value="' + Math.min(60, d.radius) + '" data-prop="border-radius" data-unit="px">', d.radius + 'px') +
-    ctl('Padding', '<input type="range" min="0" max="80" value="' + Math.min(80, d.p[0]) + '" data-prop="padding" data-unit="px">', d.p[0] + 'px') +
+    ctl(SD('Text size', 'Font size'), '<input type="range" min="8" max="96" value="' + d.fontSize + '" data-prop="font-size" data-unit="px">', d.fontSize + 'px') +
+    ctl(SD('Rounded corners', 'Border radius'), '<input type="range" min="0" max="60" value="' + Math.min(60, d.radius) + '" data-prop="border-radius" data-unit="px">', d.radius + 'px') +
+    ctl(SD('Space inside', 'Padding'), '<input type="range" min="0" max="80" value="' + Math.min(80, d.p[0]) + '" data-prop="padding" data-unit="px">', d.p[0] + 'px') +
     ctl('Opacity', '<input type="range" min="0" max="100" value="' + Math.round(d.opacity * 100) + '" data-prop="opacity" data-scale="0.01">', Math.round(d.opacity * 100) + '%') +
-    ctl('Visible', '<input type="checkbox" data-hide ' + (d.hidden ? '' : 'checked') + '>') +
-    '<div class="ctl-actions"><button class="btn" data-act="scroll">Scroll into view</button><button class="btn" data-act="copycss">Copy CSS</button><button class="btn" data-act="reset">Revert</button></div>' +
+    ctl(SD('Show on page', 'Visible'), '<input type="checkbox" data-hide ' + (d.hidden ? '' : 'checked') + '>') +
+    '<div class="ctl-actions"><button class="btn" data-act="scroll">' + SD('Jump to it on the page', 'Scroll into view') + '</button><button class="btn" data-act="copycss" title="Copies your changes as CSS code, which a developer can add to the website">' + SD('Copy my changes', 'Copy CSS') + '</button><button class="btn" data-act="reset">' + SD('Undo changes', 'Revert') + '</button></div>' +
+    '<p class="note s">These changes are a preview only. They disappear when you reload the page.</p>' +
     '<div class="adv"><div class="sub-h">Attributes</div><div class="rows">' + attrRows + '<div class="row"><span class="key">position</span><span class="value">' + esc(d.position) + '</span></div><div class="row"><span class="key">left, top</span><span class="value">' + d.x + ', ' + d.y + '</span></div>' +
     (d.src ? '<div class="row"><span class="key">address</span><span class="value">' + esc(d.src) + '</span></div>' : '') + '</div></div>';
 }
@@ -395,7 +424,7 @@ let pickTimer = null;
 $('pick-btn').addEventListener('click', async () => {
   const btn = $('pick-btn'); clearInterval(pickTimer);
   const ok = await run(pg_startPick); if (bad(ok)) { btn.textContent = 'Selection unavailable on this page'; return; }
-  btn.classList.add('active'); btn.textContent = 'Click an element on the page (Esc to cancel)';
+  btn.classList.add('active'); btn.textContent = T('Now click something on the page… (Esc to cancel)', 'Click an element on the page (Esc to cancel)');
   pickTimer = setInterval(async () => {
     const st = await run(pg_pickState);
     if (bad(st) || !st.picking) {
@@ -423,22 +452,24 @@ function addReq(e) {
 }
 try { dt.network.getHAR(har => { ((har && har.entries) || []).forEach(addReq); $('network-badge').textContent = S.reqs.length; if (S.view === 'downloads') renderNet(); }); } catch (e) {}
 dt.network.onRequestFinished.addListener(r => { addReq(r); if (S.view === 'downloads') debounce('net', renderNet, 200); });
-const NET_CHIPS = [['all', 'All'], ['doc', 'Doc'], ['style', 'CSS'], ['script', 'JS'], ['image', 'Img'], ['font', 'Font'], ['data', 'Fetch/XHR'], ['problems', 'Issues']];
+const NET_CHIPS = [['all', 'All'], ['doc', 'Pages', 'Doc'], ['style', 'Styles', 'CSS'], ['script', 'Scripts', 'JS'], ['image', 'Images', 'Img'], ['font', 'Fonts', 'Font'], ['data', 'Data', 'Fetch/XHR'], ['problems', 'Problems', 'Issues']];
 const isProblem = r => r.status === 0 || r.status >= 400 || r.time > 1500;
 function renderNet() {
   const q = $('net-search').value.toLowerCase();
   const count = k => k === 'all' ? S.reqs.length : k === 'problems' ? S.reqs.filter(isProblem).length : S.reqs.filter(r => r.group === k).length;
-  $('net-chips').innerHTML = NET_CHIPS.map(([k, l]) => '<button class="chip' + (S.netFilter === k ? ' on' : '') + '" data-f="' + k + '">' + l + '<b>' + count(k) + '</b></button>').join('');
+  $('net-chips').innerHTML = NET_CHIPS.map(([k, l, dl]) => '<button class="chip' + (S.netFilter === k ? ' on' : '') + '" data-f="' + k + '">' + (dl ? SD(l, dl) : l) + '<b>' + count(k) + '</b></button>').join('');
   const rows = S.reqs.filter(r => (S.netFilter === 'all' || (S.netFilter === 'problems' ? isProblem(r) : r.group === S.netFilter)) && (!q || (r.url + ' ' + r.method + ' ' + statusInfo(r.status).t).toLowerCase().includes(q)));
   const total = S.reqs.reduce((s, r) => s + r.size, 0), slowest = S.reqs.reduce((m, r) => r.time > m.time ? r : m, {time: 0});
   const st = (l, v, sub) => '<span class="stat"><small>' + l + '</small><b>' + v + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>';
   $('net-stats').innerHTML = st('Requests', S.reqs.length) + st('Transferred', fmtBytes(total)) + st('Failed', S.reqs.filter(r => r.status === 0 || r.status >= 400).length) + st('Slowest', slowest.time ? fmtMs(slowest.time) : '—', slowest.time ? nameOf(slowest.url) : '');
+  const nFail = S.reqs.filter(r => r.status === 0 || r.status >= 400).length;
+  $('net-summary').textContent = S.reqs.length ? S.reqs.length + (S.reqs.length === 1 ? ' file' : ' files') + ' loaded (' + fmtBytes(total) + ' in total). ' + (nFail ? nFail + (nFail === 1 ? ' file' : ' files') + ' failed to load. ' : 'Everything loaded successfully. ') + (slowest.time > 1000 ? 'The slowest was ' + nameOf(slowest.url) + ' (' + fmtMs(slowest.time) + ').' : '') : '';
   if (!rows.length) { $('net-list').innerHTML = '<div class="empty">' + (S.reqs.length ? 'No requests match the filter.' : 'No requests recorded. Use Reload and record to capture from page start.') + '</div>'; return; }
   const t0 = Math.min.apply(null, rows.map(r => r.start)), t1 = Math.max.apply(null, rows.map(r => r.start + r.time)), span = Math.max(t1 - t0, 1);
-  const head = '<div class="req req-head"><span>Name</span><span>Status</span><span>Type</span><span class="r">Size</span><span class="r">Time</span><span class="c-wf">Waterfall</span></div>';
+  const head = '<div class="req req-head"><span>' + SD('File', 'Name') + '</span><span>' + SD('Result', 'Status') + '</span><span>' + SD('Kind', 'Type') + '</span><span class="r">Size</span><span class="r">' + SD('Load time', 'Time') + '</span><span class="c-wf">Waterfall</span></div>';
   $('net-list').innerHTML = head + rows.slice(0, 400).map(r => { const s = statusInfo(r.status), g = GROUP_META[r.group];
     return '<div class="req' + (S.selReq === r.id ? ' sel' : '') + '" data-id="' + r.id + '"><span class="c-name" title="' + esc(r.url) + '">' + esc(nameOf(r.url)) + '<small>' + esc(hostOf(r.url)) + '</small></span>' +
-      '<span class="c-status ' + s.c + '" title="' + esc(s.d) + '">' + (r.status ? r.status + ' ' : '') + esc(s.t) + '</span><span class="c-type">' + g[0] + '</span><span class="c-size">' + fmtBytes(r.size) + '</span><span class="c-time">' + fmtMs(r.time) + '</span>' +
+      '<span class="c-status ' + s.c + '" title="' + esc(s.d) + '">' + SD(esc(statusPlain(r.status)) + (r.status ? ' <em>' + r.status + '</em>' : ''), (r.status ? r.status + ' ' : '') + esc(s.t)) + '</span><span class="c-type">' + SD(GROUP_PLAIN[r.group], g[0]) + '</span><span class="c-size">' + fmtBytes(r.size) + '</span><span class="c-time">' + fmtMs(r.time) + '</span>' +
       '<span class="c-wf"><div class="bar"><i style="left:' + ((r.start - t0) / span * 100).toFixed(1) + '%;width:' + Math.max(r.time / span * 100, .8).toFixed(1) + '%"></i></div></span></div>'; }).join('') +
     (rows.length > 400 ? '<div class="empty">Showing the first 400. Use the filter to narrow the list.</div>' : '');
 }
@@ -448,11 +479,12 @@ $('net-list').addEventListener('click', e => { const row = e.target.closest('[da
 function showReq(id) {
   const r = S.reqs.find(x => x.id === id); if (!r) return; const s = statusInfo(r.status), g = GROUP_META[r.group];
   const hdr = a => (a || []).map(h => '<div class="row"><span class="key">' + esc(h.name) + '</span><span class="value">' + esc(h.value) + '</span></div>').join('') || '<div class="muted">None</div>';
-  $('req-detail').innerHTML = '<div class="el-head"><span class="tagchip">' + g[0] + '</span><div><b>' + esc(nameOf(r.url)) + '</b><small>' + esc(r.url) + '</small></div></div>' +
-    '<div class="rows"><div class="row"><span class="key">Status</span><span class="value"><span class="badge ' + s.c + '">' + esc(s.t) + '</span> ' + esc(s.d) + '</span></div>' +
-    '<div class="row"><span class="key">Host</span><span class="value">' + esc(hostOf(r.url)) + (hostOf(r.url) === S.pageHost ? ' (first party)' : ' (third party)') + '</span></div>' +
-    '<div class="row"><span class="key">Size</span><span class="value">' + fmtBytes(r.size) + (r.status === 304 ? ' (reused from cache)' : '') + '</span></div>' +
-    '<div class="row"><span class="key">Took</span><span class="value">' + fmtMs(r.time) + (r.time > 1000 ? ' (slow)' : '') + '</span></div>' +
+  const host = hostOf(r.url), mine = host === S.pageHost;
+  $('req-detail').innerHTML = '<div class="el-head"><span class="tagchip">' + SD(GROUP_PLAIN[r.group], g[0]) + '</span><div><b>' + esc(nameOf(r.url)) + '</b><small>' + esc(r.url) + '</small></div></div>' +
+    '<div class="rows"><div class="row"><span class="key">' + SD('Result', 'Status') + '</span><span class="value">' + SD('<span class="badge ' + s.c + '">' + esc(s.d) + '</span>', '<span class="badge ' + s.c + '">' + (r.status ? r.status + ' ' : '') + esc(s.t) + '</span> ' + esc(s.d)) + '</span></div>' +
+    '<div class="row"><span class="key">' + SD('From', 'Host') + '</span><span class="value">' + esc(host) + SD(mine ? ' (this website)' : ' (another website)', mine ? ' (first party)' : ' (third party)') + '</span></div>' +
+    '<div class="row"><span class="key">Size</span><span class="value">' + fmtBytes(r.size) + (r.status === 304 ? SD(' (loaded from your cache)', ' (reused from cache)') : '') + '</span></div>' +
+    '<div class="row"><span class="key">' + SD('Load time', 'Took') + '</span><span class="value">' + fmtMs(r.time) + (r.time > 1000 ? ' (slow)' : '') + '</span></div>' +
     '<div class="row"><span class="key">When</span><span class="value">' + new Date(r.start).toLocaleTimeString() + '</span></div></div><div id="req-preview"></div>' +
     '<div class="adv"><div class="sub-h">Request sent (' + esc(r.method) + ')</div><div class="rows">' + hdr(r.e.request.headers) + '</div><div class="sub-h">Response received (' + r.status + ')</div><div class="rows">' + hdr(r.e.response && r.e.response.headers) + '</div></div>';
   if (typeof r.e.getContent === 'function') r.e.getContent((body, enc) => {
@@ -488,7 +520,7 @@ function renderLogs() {
   const rows = S.logs.filter(l => S.logFilter === 'all' || logKind(l) === S.logFilter);
   const box = $('log-list'), stick = !box.firstChild || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.innerHTML = rows.length ? rows.map(l => { const k = logKind(l), why = k === 'error' ? explainLog(l.msg) : '';
-    return '<div class="logrow ' + k + '"><span class="t">' + new Date(l.t).toLocaleTimeString([], {hour12: false}) + '</span><div class="m">' + esc(l.msg.slice(0, 1500)) + (why ? '<span class="plain">Note: ' + esc(why) + '</span>' : '') + '</div></div>'; }).join('')
+    return '<div class="logrow ' + k + '"><span class="t">' + new Date(l.t).toLocaleTimeString([], {hour12: false}) + '</span><div class="m">' + esc(l.msg.slice(0, 1500)) + (why ? '<span class="plain"><b>' + SD('What this means: ', 'Note: ') + '</b>' + esc(why) + '</span>' : '') + '</div></div>'; }).join('')
     : '<div class="empty">No console messages.<br>Messages are recorded while this panel is open. Use Reload and record to include page-load output.</div>';
   if (stick) box.scrollTop = box.scrollHeight;
 }
@@ -519,7 +551,7 @@ async function loadFiles() {
 function renderFiles() {
   const q = $('file-search').value.toLowerCase(), rows = fileCache.filter(f => !q || f.url.toLowerCase().includes(q));
   $('file-count').textContent = rows.length + ' of ' + fileCache.length + ' files';
-  $('file-list').innerHTML = rows.length ? '<div class="req files req-head"><span>Name</span><span>Type</span><span>Host</span></div>' + rows.slice(0, 500).map(f => '<div class="req files" data-url="' + esc(f.url) + '" title="Open in Sources"><span class="c-name" title="' + esc(f.url) + '">' + esc(nameOf(f.url)) + '</span><span class="c-type">' + f.kind[0] + '</span><span class="c-type mono">' + esc(hostOf(f.url)) + '</span></div>').join('') : '<div class="empty">No files found.</div>';
+  $('file-list').innerHTML = rows.length ? '<div class="req files req-head"><span>' + SD('File', 'Name') + '</span><span>' + SD('Kind', 'Type') + '</span><span>' + SD('Website', 'Host') + '</span></div>' + rows.slice(0, 500).map(f => '<div class="req files" data-url="' + esc(f.url) + '" title="Open in Sources"><span class="c-name" title="' + esc(f.url) + '">' + esc(nameOf(f.url)) + '</span><span class="c-type">' + f.kind[0] + '</span><span class="c-type mono">' + esc(hostOf(f.url)) + '</span></div>').join('') : '<div class="empty">No files found.</div>';
 }
 $('file-search').addEventListener('input', () => debounce('fs', renderFiles, 150));
 $('refresh-files').addEventListener('click', loadFiles);
@@ -530,7 +562,7 @@ $('file-list').addEventListener('click', e => {
 });
 
 /* ===== storage ===== */
-const DATA_TABS = [['local', 'Local storage'], ['session', 'Session storage'], ['cookies', 'Cookies']];
+const DATA_TABS = [['local', 'Saved settings', 'Local storage'], ['session', 'Temporary (this visit)', 'Session storage'], ['cookies', 'Cookies', 'Cookies']];
 function getCookies(url) { return new Promise(res => { let done = false; const f = c => { if (!done) { done = true; res(c || []); } }; try { chrome.cookies.getAll({url}, f); } catch (e) { f([]); } setTimeout(() => f([]), 2500); }); }
 function removeCookie(c) { return new Promise(res => { let done = false; const f = () => { if (!done) { done = true; res(); } }; try { chrome.cookies.remove({url: cookieUrl(c), name: c.name, storeId: c.storeId}, f); } catch (e) { f(); } setTimeout(f, 2500); }); }
 const cookieUrl = c => (c.secure ? 'https://' : 'http://') + c.domain.replace(/^\./, '') + c.path;
@@ -543,12 +575,12 @@ async function loadData() {
 function renderData() {
   const st = S.storage || {local: [], session: []};
   const n = {local: st.local.length, session: st.session.length, cookies: S.cookies.length};
-  $('data-tabs').innerHTML = DATA_TABS.map(([k, l]) => '<button class="chip' + (S.dataTab === k ? ' on' : '') + '" data-t="' + k + '">' + l + '<b>' + n[k] + '</b></button>').join('');
+  $('data-tabs').innerHTML = DATA_TABS.map(([k, l, dl]) => '<button class="chip' + (S.dataTab === k ? ' on' : '') + '" data-t="' + k + '">' + SD(l, dl) + '<b>' + n[k] + '</b></button>').join('');
   $('data-clear').textContent = 'Clear all'; S.armed = false;
   let html = '';
   if (S.dataTab === 'cookies') {
-    html = S.cookies.map((c, i) => { const exp = c.session || !c.expirationDate ? 'Session' : 'Until ' + new Date(c.expirationDate * 1000).toLocaleDateString();
-      return '<div class="drow"><div><b>' + esc(c.name) + '</b><div class="v">' + esc(c.domain) + '</div></div><div class="v">' + exp + '<br>' + (c.secure ? '<span class="tag good">Secure</span>' : '<span class="tag warn">Not Secure</span>') + (c.httpOnly ? '<span class="tag good">HttpOnly</span>' : '<span class="tag">Script-readable</span>') + '<span class="tag">SameSite: ' + esc(c.sameSite || 'unspecified') + '</span><span class="adv"><br>Value: ' + esc(String(c.value).slice(0, 200)) + '</span></div><button class="x-btn" data-del="' + i + '" title="Delete">Delete</button></div>'; }).join('');
+    html = S.cookies.map((c, i) => { const when = c.session || !c.expirationDate ? null : 'Until ' + new Date(c.expirationDate * 1000).toLocaleDateString(), exp = when || SD('Until you close the browser', 'Session');
+      return '<div class="drow"><div><b>' + esc(c.name) + '</b><div class="v">' + esc(c.domain) + '</div></div><div class="v">' + exp + '<br>' + (c.secure ? '<span class="tag good">Secure</span>' : '<span class="tag warn">Not Secure</span>') + (c.httpOnly ? '<span class="tag good">' + SD('Hidden from scripts', 'HttpOnly') + '</span>' : '<span class="tag">' + SD('Visible to scripts', 'Script-readable') + '</span>') + '<span class="tag">SameSite: ' + esc(c.sameSite || 'unspecified') + '</span><span class="adv"><br>Value: ' + esc(String(c.value).slice(0, 200)) + '</span></div><button class="x-btn" data-del="' + i + '" title="Delete">Delete</button></div>'; }).join('');
   } else {
     const items = st[S.dataTab] || [];
     html = items.map(([k, v], i) => '<div class="drow"><div><b>' + esc(k) + '</b></div><div class="v">' + esc(v.slice(0, 160)) + (v.length > 160 ? '…' : '') + '</div><button class="x-btn" data-del="' + i + '" title="Delete">Delete</button></div>').join('');
@@ -575,19 +607,22 @@ const rate = (v, good, ok) => v == null ? 'none' : v <= good ? 'good' : v <= ok 
 async function measureSpeed() {
   const p = await run(pg_perf); if (bad(p)) { $('speed-headline').innerHTML = '<div class="empty">Cannot measure this page.</div>'; return; }
   const items = [
-    ['Time to first byte', p.ttfb, fmtMs, 200, 600, 'Delay before the server began responding.'],
-    ['First Contentful Paint', p.fcp, fmtMs, 1800, 3000, 'First text or image rendered.'],
-    ['Largest Contentful Paint', p.lcp, fmtMs, 2500, 4000, 'Largest element rendered.'],
-    ['DOMContentLoaded', p.dom, fmtMs, 2000, 4000, 'HTML parsed and deferred scripts ran.'],
-    ['Load', p.load, fmtMs, 3000, 6000, 'All resources, including images, finished.'],
-    ['Transferred', p.transfer, fmtBytes, 2097152, 5242880, 'Bytes received over the network.'],
-    ['Requests', p.count, v => String(v), 60, 120, 'Resource requests made by the page.'],
-    ['JS heap', p.mem, v => v + ' MB', 50, 150, 'Used JavaScript heap (Chromium browsers only, approximate).']];
-  $('speed-cards').innerHTML = items.map(([l, v, f, g, o, why]) => { const r = rate(v, g, o);
-    return '<article class="metric"><small><span class="dot ' + (r === 'none' ? '' : r) + '"></span>' + l + '</small><strong>' + (v == null ? 'Not available' : f(v)) + '</strong><span class="why">' + why + '</span></article>'; }).join('');
+    ['Server reply time <small class="muted">(TTFB)</small>', 'Time to first byte', p.ttfb, fmtMs, 200, 600, 'How long the website took to start answering.', 'Delay before the server began responding.'],
+    ['First thing shown <small class="muted">(First Contentful Paint)</small>', 'First Contentful Paint', p.fcp, fmtMs, 1800, 3000, 'When something first appeared on screen.', 'First text or image rendered.'],
+    ['Main content shown <small class="muted">(Largest Contentful Paint)</small>', 'Largest Contentful Paint', p.lcp, fmtMs, 2500, 4000, 'When the biggest part of the page appeared.', 'Largest element rendered.'],
+    ['Page ready <small class="muted">(DOMContentLoaded)</small>', 'DOMContentLoaded', p.dom, fmtMs, 2000, 4000, 'When the page structure finished loading.', 'HTML parsed and deferred scripts ran.'],
+    ['Fully loaded <small class="muted">(Load)</small>', 'Load', p.load, fmtMs, 3000, 6000, 'When everything, including images, finished.', 'All resources, including images, finished.'],
+    ['Data downloaded <small class="muted">(Transferred)</small>', 'Transferred', p.transfer, fmtBytes, 2097152, 5242880, 'Total data fetched over the internet.', 'Bytes received over the network.'],
+    ['Number of files <small class="muted">(Requests)</small>', 'Requests', p.count, v => String(v), 60, 120, 'Each file is a separate request.', 'Resource requests made by the page.'],
+    ['Script memory <small class="muted">(JS heap)</small>', 'JS heap', p.mem, v => v + ' MB', 50, 150, "Memory used by the page's scripts (Chromium browsers only).", 'Used JavaScript heap (Chromium browsers only, approximate).']];
+  $('speed-cards').innerHTML = items.map(([sl, dl, v, f, g, o, sw, dw]) => { const r = rate(v, g, o);
+    return '<article class="metric"><small><span class="dot ' + (r === 'none' ? '' : r) + '"></span>' + SD(sl, esc(dl)) + '</small><strong>' + (v == null ? 'Not available' : f(v)) + '</strong><span class="why">' + SD(esc(sw), esc(dw)) + '</span></article>'; }).join('');
   const main = p.lcp != null ? rate(p.lcp, 2500, 4000) : rate(p.load, 3000, 6000);
-  const msg = {good: ['good', 'Load performance: good', 'Main content renders quickly.'], warn: ['warn', 'Load performance: needs improvement', 'See the slowest and largest requests below.'], bad: ['bad', 'Load performance: poor', 'Start with the slowest and largest requests below.'], none: ['none', 'Insufficient data', 'Reload the page with DevTools open, then measure again.']}[main];
-  $('speed-headline').innerHTML = '<div class="speed-head"><span class="dot big-dot ' + (msg[0] === 'none' ? '' : msg[0]) + '"></span><div><h2>' + msg[1] + '</h2><p class="muted" style="margin:2px 0 0">' + msg[2] + '</p></div></div>';
+  const msg = {good: ['good', SD('This page loads quickly', 'Load performance: good'), SD('Visitors see the main content fast.', 'Main content renders quickly.')],
+    warn: ['warn', SD('This page is okay but could be faster', 'Load performance: needs improvement'), SD('Check the slowest and biggest files below.', 'See the slowest and largest requests below.')],
+    bad: ['bad', SD('This page is slow', 'Load performance: poor'), SD('The lists below show what to fix first.', 'Start with the slowest and largest requests below.')],
+    none: ['none', SD('Not enough data yet', 'Insufficient data'), SD('Reload the page with this panel open, then measure again.', 'Reload the page with DevTools open, then measure again.')]}[main];
+  $('speed-headline').innerHTML = '<div class="speed-head"><span class="dot big-dot ' + (msg[0] === 'none' ? '' : msg[0]) + '"></span><div><h2>' + msg[1] + '</h2><p class="muted">' + msg[2] + '</p></div></div>';
   const list = (arr, fn) => arr.length ? arr.map(x => '<div class="row"><span class="key" title="' + esc(x.name) + '">' + esc(nameOf(x.name).slice(0, 38)) + '</span><span class="value">' + fn(x) + '</span></div>').join('') : '<div class="empty">Nothing yet.</div>';
   $('speed-slow').innerHTML = list(p.slow, x => fmtMs(x.ms)); $('speed-big').innerHTML = list(p.big, x => fmtBytes(x.size));
 }
@@ -601,26 +636,38 @@ async function runSafety() {
   const cookies = await getCookies(info.url);
   const doc = S.reqs.find(r => r.group === 'doc' && r.url.split('#')[0] === info.url.split('#')[0]) || S.reqs.find(r => r.group === 'doc');
   const hv = n => { if (!doc || !doc.e.response) return null; const h = (doc.e.response.headers || []).find(x => x.name.toLowerCase() === n); return h ? h.value : ''; };
-  const out = []; const add = (ok, title, desc) => out.push({ok, title, desc});
-  add(info.protocol === 'https:' ? true : (/^(localhost|127\.)/.test(info.host) ? null : false), 'Secure connection (HTTPS)', info.protocol === 'https:' ? 'Traffic between the browser and this site is encrypted.' : 'Traffic is not encrypted, so others on the network could read it.');
-  add(a.mixed.length ? false : true, 'No insecure files on a secure page', a.mixed.length ? a.mixed.length + ' file(s) load over plain http.' : 'Everything loads over a matching connection.');
-  add(a.pwOnHttp ? false : true, 'Password fields are protected', a.pwOnHttp ? 'A password box is on a page without HTTPS. Never type a password here.' : 'No unprotected password boxes found.');
-  if (a.insecureForms) add(false, 'Forms send data securely', a.insecureForms + ' form(s) submit to an insecure address.');
-  const headers = [['content-security-policy', 'Content-Security-Policy', 'Restricts script and resource sources, limiting injected code.'], ['strict-transport-security', 'Strict-Transport-Security', 'Instructs browsers to use HTTPS for this site.'],
-    ['x-content-type-options', 'X-Content-Type-Options', 'Prevents MIME type sniffing.'], ['x-frame-options', 'X-Frame-Options', 'Limits framing by other sites (clickjacking).'], ['referrer-policy', 'Referrer-Policy', 'Limits referrer information sent to other sites.']];
-  headers.forEach(([n, t, d]) => { const v = hv(n); add(v === null ? (n === 'content-security-policy' && a.metaCsp ? true : null) : (v ? true : (n === 'content-security-policy' && a.metaCsp ? true : false)), t, v === null ? 'Not checked. Reload the page with this panel open.' : d); });
+  const out = []; const add = (ok, title, desc, ptitle, pdesc) => out.push({ok, title, desc, ptitle: ptitle || title, pdesc: pdesc || desc});
+  const https = info.protocol === 'https:', localHost = /^(localhost|127\.)/.test(info.host);
+  add(https ? true : (localHost ? null : false), 'Secure connection (HTTPS)', https ? 'Traffic between the browser and this site is encrypted.' : 'Traffic is not encrypted, so others on the network could read it.',
+    'Secure connection', https ? 'Information sent between your browser and this site is encrypted.' : 'Information is not encrypted, so others on the network could read it.');
+  add(a.mixed.length ? false : true, 'No insecure files on a secure page', a.mixed.length ? a.mixed.length + ' file(s) load over plain http.' : 'Everything loads over a matching connection.',
+    'No insecure files on a secure page', a.mixed.length ? a.mixed.length + ' file(s) load insecurely.' : 'Everything loads securely.');
+  add(a.pwOnHttp ? false : true, 'Password fields are protected', a.pwOnHttp ? 'A password box is on a page without HTTPS. Never type a password here.' : 'No unprotected password boxes found.',
+    'Password boxes are protected', a.pwOnHttp ? "There is a password box on a page that isn't secure. Don't type a password here." : 'No unprotected password boxes found.');
+  if (a.insecureForms) add(false, 'Forms send data securely', a.insecureForms + ' form(s) submit to an insecure address.', 'Forms send data securely', a.insecureForms + ' form(s) send data insecurely.');
+  const headers = [
+    ['content-security-policy', 'Content-Security-Policy', 'Restricts script and resource sources, limiting injected code.', 'Protection against injected code', 'The site limits which scripts may run, which helps block malicious code.', "The site doesn't limit which scripts may run, so malicious code is easier to inject."],
+    ['strict-transport-security', 'Strict-Transport-Security', 'Instructs browsers to use HTTPS for this site.', 'Always uses the secure version', 'Browsers are told to always use the secure version of this site.', "Browsers aren't told to always use the secure version of this site."],
+    ['x-content-type-options', 'X-Content-Type-Options', 'Prevents MIME type sniffing.', 'Stops file-type tricks', 'Browsers will not treat files as something they are not.', 'Browsers may treat files as something they are not, which can be abused.'],
+    ['x-frame-options', 'X-Frame-Options', 'Limits framing by other sites (clickjacking).', "Can't be embedded by other sites", 'Other sites cannot embed this page, which helps stop "clickjacking" tricks.', 'Other sites can embed this page, which makes "clickjacking" tricks possible.'],
+    ['referrer-policy', 'Referrer-Policy', 'Limits referrer information sent to other sites.', "Limits what's shared when you leave", 'Only limited information is shared when you click links to other sites.', 'Full page addresses may be shared when you click links to other sites.']];
+  headers.forEach(([n, t, d, pt, pdOk, pdMiss]) => { const v = hv(n); const ok = v === null ? (n === 'content-security-policy' && a.metaCsp ? true : null) : (v ? true : (n === 'content-security-policy' && a.metaCsp ? true : false));
+    const nc = 'Not checked. Reload the page with this panel open.';
+    add(ok, t, ok === null ? nc : ok ? d : 'Header not set. ' + d, pt, ok === null ? nc : ok ? pdOk : pdMiss); });
   if (cookies.length) { const ins = cookies.filter(c => !c.secure).length, vis = cookies.filter(c => !c.httpOnly).length;
-    add(ins ? false : true, 'Cookies are marked Secure', ins ? ins + ' of ' + cookies.length + ' cookies can travel over insecure connections.' : 'All ' + cookies.length + ' cookies are protected.');
-    add(vis > cookies.length / 2 ? null : true, 'Cookies hidden from scripts (HttpOnly)', vis + ' of ' + cookies.length + ' cookies can be read by scripts. That is normal for preferences, but login cookies should be hidden.'); }
+    add(ins ? false : true, 'Cookies are marked Secure', ins ? ins + ' of ' + cookies.length + ' cookies can travel over insecure connections.' : 'All ' + cookies.length + ' cookies are protected.', 'Cookies are protected', ins ? ins + ' of ' + cookies.length + ' cookies could be sent over an insecure connection.' : 'All ' + cookies.length + ' cookies are protected.');
+    add(vis > cookies.length / 2 ? null : true, 'Cookies hidden from scripts (HttpOnly)', vis + ' of ' + cookies.length + ' cookies are readable by scripts (no HttpOnly flag). Acceptable for preferences; session cookies should be HttpOnly.',
+      'Cookies hidden from scripts', vis + ' of ' + cookies.length + ' cookies can be read by scripts. That is normal for preferences, but login cookies should be hidden.'); }
   const tp = Object.keys(a.thirdParty); add(tp.length > 10 ? false : true, 'Few outside services', tp.length ? tp.length + ' other websites supply files to this page' + (tp.length > 10 ? ', which is a lot.' : '.') : 'Everything comes from this site.');
-  $('safety-list').innerHTML = out.map(o => { const sev = o.ok === true ? 'good' : o.ok === false ? 'warn' : 'info', ic = o.ok === true ? 'Good' : o.ok === false ? 'Check' : 'Unknown';
-    return '<div class="issue ' + sev + '"><span class="sev">' + ic + '</span><div><b>' + esc(o.title) + '</b><p>' + esc(o.desc) + '</p></div></div>'; }).join('');
+  $('safety-list').innerHTML = out.map(o => { const sev = o.ok === true ? 'good' : o.ok === false ? 'warn' : 'info', lab = o.ok === true ? SD('All good', 'Good') : o.ok === false ? SD('Check this', 'Check') : 'Unknown';
+    return '<div class="issue ' + sev + '"><span class="sev">' + lab + '</span><div><b>' + SD(esc(o.ptitle), esc(o.title)) + '</b><p>' + SD(esc(o.pdesc), esc(o.desc)) + '</p></div></div>'; }).join('');
 }
 $('safety-run').addEventListener('click', runSafety);
 
 
 /* ===== help chat ===== */
 const GO_LABEL = {home: 'Overview', pick: 'Elements', downloads: 'Network', files: 'Sources', messages: 'Console', data: 'Storage', speed: 'Performance', safety: 'Security'};
+const SUGGESTIONS_S = ["How do I change a button's color?", 'Why is my page slow?', 'How do I find broken images?', 'What do the cookies mean?', 'What is the health score?'];
 const SUGGESTIONS = ["How do I edit an element's styles?", 'Why is a request failing?', 'How do I find slow requests?', 'What does the page score mean?', 'What are these cookies?'];
 const FAQ = [
   {k: ['broken', 'fail', '404', 'missing', 'not loading', "isn't showing", 'not showing', 'not found', 'error response', 'status'], a: "To find failed requests:\n1. Open **Network**.\n2. Select the **Issues** filter.\n3. Select a row to see its status, size, timing and response.\n\nUse **Reload and record** first to capture requests from the start of the page load. [[go:downloads]] [[reload]]"},
@@ -637,10 +684,16 @@ const FAQ = [
   {k: ['score', 'health', 'mean', 'rating'], a: "The page score on **Overview** starts at 100 and decreases per finding: larger deductions for errors (failed requests, script errors), smaller ones for warnings and info (such as a missing meta description). Resolve findings from the top of the list first. [[go:home]]"},
   {k: ['breakpoint', 'debug', 'lighthouse', 'memory', 'sources', 'profil', 'source code'], a: "Step debugging, Lighthouse reports and memory profiling are not part of this panel. Use the browser's own debugger, Lighthouse (Chromium browsers) and memory panels. The **Sources** screen here can open any resource directly in the browser's Sources panel (Firefox: a new tab). [[go:files]]"},
   {k: ['startup', 'before', 'missed', 'reload', 'capture', 'record', 'nothing'], a: "If a list is empty, use **Reload and record** (Network or Console). It reloads the page while recording so nothing from the start of the load is missed. [[reload]]"}];
+function adaptCopy(t) {
+  if (S.mode !== 'simple') return t;
+  [['**Copy CSS**', '**Copy my changes**'], ['**Revert**', '**Undo changes**'], ['**Scroll into view**', '**Jump to it on the page**'], ['**Issues** filter', '**Problems** filter'], ['**Export CSV**', '**Save as spreadsheet**'],
+   ['Enable **Advanced** in the top bar', 'Switch to **Developer** mode (top bar)'], ['Turn on **Advanced** in the top bar', 'Switch to **Developer** mode in the top bar'], ['expand the **DOM tree**', 'choose **Page structure** to browse the page tree'], ['the **Img** filter', 'the **Images** filter']].forEach(([x, y]) => { t = t.split(x).join(y); });
+  return t;
+}
 function faqAnswer(q) {
   q = q.toLowerCase(); let best = null, bs = 0;
   FAQ.forEach(f => { const s = f.k.reduce((n, w) => n + (q.indexOf(w) >= 0 ? 1 : 0), 0); if (s > bs) { bs = s; best = f; } });
-  if (best) return best.a + (S.apiKey ? '' : '\n\n*Built-in guide. Add a Gemini API key in Assistant settings for page-specific answers.*');
+  if (best) return adaptCopy(best.a) + (S.apiKey ? '' : '\n\n*' + T('Basic answers only. Add a free Gemini API key in Assistant settings for answers about your page.', 'Built-in guide. Add a Gemini API key in Assistant settings for page-specific answers.') + '*');
   return "No match in the built-in guide. Try asking about failed requests, editing styles, console errors, performance, storage, security or exporting. Add a Gemini API key in **Assistant settings** for open-ended questions.";
 }
 function renderMd(t) {
@@ -658,7 +711,7 @@ function renderMd(t) {
 }
 function chatContext() {
   const cut = (s, n) => String(s).replace(/\s+/g, ' ').slice(0, n || 160);
-  const L = ['Browser: ' + BROWSER, 'Current screen: ' + (GO_LABEL[S.view] || 'Assistant'), 'Page: ' + cut(S.pageUrl, 200) + (S.pageTitle ? ' (title: ' + cut(S.pageTitle, 80) + ')' : '')];
+  const L = ['Browser: ' + BROWSER, 'Display mode: ' + S.mode, 'Current screen: ' + (GO_LABEL[S.view] || 'Assistant'), 'Page: ' + cut(S.pageUrl, 200) + (S.pageTitle ? ' (title: ' + cut(S.pageTitle, 80) + ')' : '')];
   if (S.health != null) L.push('Health score: ' + S.health + '/100');
   (S.lastIssues || []).slice(0, 8).forEach(i => L.push('Issue (' + i.sev + '): ' + cut(i.title)));
   const failed = S.reqs.filter(r => r.status === 0 || r.status >= 400).slice(0, 5); failed.forEach(r => L.push('Failed file: ' + r.status + ' ' + cut(r.url, 140)));
@@ -667,7 +720,7 @@ function chatContext() {
   const d = S.lastDesc; if (d) L.push('Selected element: <' + d.tag + '>' + (d.id ? ' #' + d.id : '') + (d.cls ? ' .' + cut(d.cls, 60) : '') + ', ' + d.w + 'x' + d.h + 'px, font ' + d.fontFamily + ' ' + d.fontSize + 'px, display ' + d.display);
   return L.join('\n');
 }
-const SYSTEM_BASE = `You are the assistant built into Browser Inspector, a panel for browser DevTools (Chrome, Edge, Brave, Opera, Firefox and other browsers). Write like concise technical documentation: neutral, precise, no filler or enthusiasm. Use correct technical terms, and add a short parenthetical when a term may be unfamiliar. Prefer numbered steps for procedures. Keep answers under about 150 words unless asked for more. You can only advise: you cannot click, change or run anything, so never claim you did.
+const SYSTEM_BASE = `You are the assistant built into Browser Inspector, a panel for browser DevTools (Chrome, Edge, Brave, Opera, Firefox and other browsers). Write clearly and concisely, in a neutral and precise tone with no filler. Match the technical level to the user (see the note at the end). Prefer numbered steps for procedures. Keep answers under about 150 words unless asked for more. You can only advise: you cannot click, change or run anything, so never claim you did.
 
 Screens (sidebar) and what they do:
 - Overview: page score and a Findings list with recommendations; Run again re-runs the checks.
@@ -775,7 +828,7 @@ async function sendChat(text) {
   try {
     let answer, via = '';
     if (S.apiKey) {
-      const sys = SYSTEM_BASE + ($('chat-ctx').checked ? '\n\n<page_context>\n' + chatContext() + '\n</page_context>' : '');
+      const sys = SYSTEM_BASE + (S.mode === 'simple' ? '\n\nThe user is not technical. Use plain, friendly words, avoid jargon (explain any technical term in a few words), and use the Simple-mode button names: Undo changes (Revert), Copy my changes (Copy CSS), Problems (the Issues filter), Save as spreadsheet (Export CSV), Check again (Run again), Page structure (the DOM tree).' : '\n\nThe user is a developer; technical terms are fine.') + ($('chat-ctx').checked ? '\n\n<page_context>\n' + chatContext() + '\n</page_context>' : '');
       const hist = S.chat.slice(-19); while (hist.length && hist[0].role !== 'user') hist.shift();
       const r = await askWithFallback(sys, hist, {
         onText: t => { status.stop(); bot.classList.remove('thinking'); bot.innerHTML = renderMd(t); scroll(); },
@@ -793,8 +846,8 @@ async function sendChat(text) {
 }
 function resetChat() {
   S.chat = []; $('chat-log').innerHTML = ''; $('chat-suggest').classList.remove('hidden');
-  addMsg('bot', renderMd("Ask about a feature, or about the page you are inspecting.\n\n" + (S.apiKey ? 'Page diagnostics are included when the option below is enabled.' : 'The built-in guide is active. Add a Gemini API key in **Assistant settings** for page-specific answers.')));
-  $('chat-suggest').innerHTML = SUGGESTIONS.map(q => '<button class="chip" data-q="' + esc(q) + '">' + esc(q) + '</button>').join('');
+  addMsg('bot', renderMd(T('Ask me how to do something here, or what something on this page means.\n\n', 'Ask about a feature, or about the page you are inspecting.\n\n') + (S.apiKey ? T("I can also see this page's problems if you leave the box below ticked.", 'Page diagnostics are included when the option below is enabled.') : T('I can answer common questions right now. For answers about your actual page, add a free Gemini API key under **Assistant settings**.', 'The built-in guide is active. Add a Gemini API key in **Assistant settings** for page-specific answers.'))));
+  $('chat-suggest').innerHTML = (S.mode === 'simple' ? SUGGESTIONS_S : SUGGESTIONS).map(q => '<button class="chip" data-q="' + esc(q) + '">' + esc(q) + '</button>').join('');
 }
 function updateMode() {
   $('chat-mode').textContent = S.apiKey ? 'Gemini, ' + S.models.length + ' models' : 'Built-in guide';
@@ -836,12 +889,12 @@ chrome.storage.local.get(['ei_gkey', 'ei_gmodels'], r => {
 
 /* ===== button feedback: every action shows working, then done ===== */
 async function withBusy(btn, working, fn, done) {
-  if (btn.disabled) return; const old = btn.dataset.label || btn.textContent; btn.dataset.label = old;
+  if (btn.disabled) return; if (!btn.dataset.html) btn.dataset.html = btn.innerHTML; const old = btn.dataset.html;
   btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = '<i class="spin"></i>' + esc(working);
   const t0 = Date.now(); try { await fn(); } catch (e) {}
   const wait = 600 - (Date.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait));
   btn.classList.remove('busy'); btn.classList.add('done'); btn.textContent = done;
-  setTimeout(() => { btn.classList.remove('done'); btn.disabled = false; btn.textContent = old; }, 1200);
+  setTimeout(() => { btn.classList.remove('done'); btn.disabled = false; btn.innerHTML = old; }, 1200);
 }
 [['scan-page', 'Running', () => refreshHome(), 'Done'], ['speed-run', 'Measuring', () => measureSpeed(), 'Done'], ['safety-run', 'Running', () => runSafety(), 'Done'],
  ['refresh-files', 'Refreshing', () => loadFiles(), 'Done'], ['data-refresh', 'Refreshing', () => loadData(), 'Done']].forEach(([id, w, fn, d]) => {

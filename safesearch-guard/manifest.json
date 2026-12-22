@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "SafeSearch Guard",
+  "version": "3.0",
+  "description": "AI-powered blocker for adult searches and websites. Password protected.",
+  "permissions": [
+    "webNavigation",
+    "tabs",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "options.html",
+  "host_permissions": [
+    "https://api.anthropic.com/*"
+  ]
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 14px system-ui, sans-serif; width: 290px; margin: 0; padding: 14px; }
+  h1 { font-size: 16px; margin: 0 0 10px; }
+  h2 { font-size: 13px; margin: 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; gap: 8px; }
+  .host { font-weight: 600; word-break: break-all; }
+  .muted { opacity: .65; font-size: 12px; }
+  button { padding: 7px 10px; border-radius: 8px; border: 1px solid #8884; background: #4f46e5; color: #fff; cursor: pointer; width: 100%; }
+  button.off { background: transparent; color: inherit; }
+  input[type=password] { width: 100%; box-sizing: border-box; padding: 6px; border-radius: 6px; border: 1px solid #8886; background: transparent; color: inherit; }
+  hr { border: 0; border-top: 1px solid #8883; margin: 12px 0; }
+  #aiBox { display: none; }
+</style>
+</head>
+<body>
+  <h1>AdShield</h1>
+  <div class="row"><span>Protection</span><input type="checkbox" id="enabled"></div>
+  <div class="host" id="host">-</div>
+  <div class="muted">Popups and overlays removed: <span id="total">0</span></div>
+  <div class="row"><button id="site">Disable on this site</button></div>
+  <hr>
+  <div class="row"><h2>AI mode (optional)</h2><input type="checkbox" id="aiEnabled"></div>
+  <div id="aiBox">
+    <input type="password" id="apiKey" placeholder="Your Anthropic API key (sk-ant-...)">
+    <div class="row"><button id="saveKey">Save key</button></div>
+    <div class="muted">Status: <span id="aiStatus">-</span></div>
+    <div class="row"><button id="restore" class="off">Restore elements AI hid on this page</button></div>
+    <div class="muted">When on, short details about suspicious page elements (tag, class names, link domain, a few words of text) are sent to Anthropic using your own key. Off by default.</div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

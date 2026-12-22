@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>SafeSearch Guard Settings</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width:520px; margin:40px auto; padding:0 16px; }
+    input, textarea { width:100%; padding:8px; box-sizing:border-box; margin:6px 0 12px; }
+    textarea { height:110px; }
+    button { padding:8px 16px; cursor:pointer; margin-right:8px; }
+    .hide { display:none; } #msg { color:#2e7d32; min-height:18px; } .err { color:#c62828 !important; }
+    hr { margin:24px 0; border:0; border-top:1px solid #ddd; }
+  </style>
+</head>
+<body>
+  <h2>SafeSearch Guard</h2>
+  <div id="msg"></div>
+
+  <div id="setup" class="hide">
+    <p>Set a password. You will need it to change settings or open the extensions page.</p>
+    <input id="newpw" type="password" placeholder="New password (min 6 characters)">
+    <button id="setpw">Save password</button>
+  </div>
+
+  <div id="login" class="hide">
+    <p>Enter the password to continue.</p>
+    <input id="pw" type="password" placeholder="Password">
+    <button id="loginbtn">Unlock</button>
+  </div>
+
+  <div id="panel" class="hide">
+    <label>Extra blocked words (one per line)</label>
+    <textarea id="words"></textarea>
+    <label>Extra blocked websites (one per line, like example.com)</label>
+    <textarea id="sites"></textarea>
+    <button id="save">Save lists</button>
+    <button id="lockbtn">Lock</button>
+    <hr>
+    <label><input id="aienabled" type="checkbox" style="width:auto"> Turn on AI check for searches</label>
+    <label>Anthropic API key</label>
+    <input id="apikey" type="password" placeholder="sk-ant-... (leave blank to keep the saved key)">
+    <button id="saveai">Save AI settings</button>
+    <hr>
+    <label>Change password</label>
+    <input id="changepw" type="password" placeholder="New password (min 6 characters)">
+    <button id="changebtn">Change</button>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

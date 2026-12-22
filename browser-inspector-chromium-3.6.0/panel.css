@@ -213,3 +213,187 @@ svg.ni,.brand-mark,.icon-btn svg,.eye-btn svg{fill:none;stroke:currentColor;stro
 .view .issues,.view .metrics,.ring-wrap{transition:opacity .2s}
 @media(max-width:900px){.sidebar{width:150px}.main{padding:10px}.split,.columns{grid-template-columns:1fr}.req{grid-template-columns:minmax(0,1fr) 110px 70px}.req .c-type,.req .c-time,.req .c-wf{display:none}.metrics{flex-wrap:wrap}.metric{flex:1 1 45%}.ctl{grid-template-columns:100px 1fr 44px}.metrics.wide .metric{grid-template-columns:1fr 100px}.metrics.wide .why{display:none}}
 @media(max-width:650px){.sidebar{width:42px;padding:6px 0}.nav{font-size:0;justify-content:center;padding:0}.nav svg{width:16px;height:16px}.nav em,.nav-group{display:none}.adv-switch{display:none}.brand{min-width:0}.hero{flex-direction:column;align-items:flex-start}.page-heading{flex-direction:column}}
+
+/* ===== Simple / Developer modes ===== */
+.s{display:none}
+body.simple .s{display:revert}body.simple .d{display:none}
+.mode-switch{display:inline-flex;border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.mode-btn{border:0;border-right:1px solid var(--line);background:transparent;padding:0 10px;height:22px;font-size:11px;cursor:pointer;color:var(--muted)}
+.mode-btn:last-child{border-right:0}.mode-btn:hover{background:var(--surface2)}
+.mode-btn.on{background:var(--accentbg);color:var(--accent);font-weight:600}
+.nt{display:flex;flex-direction:column;min-width:0;text-align:left}.nt b{font-weight:inherit}
+.cap{display:none;color:var(--muted);font-size:11px;font-weight:400;line-height:1.3}
+.quick,.summary{display:none}
+.quick-title{font-weight:600;margin:0 0 6px}
+.quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.qcard{display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;border-radius:2px}
+.qcard b{font-size:13px}.qcard span{color:var(--muted);font-size:12px}
+.qcard:hover{border-color:var(--accent);background:var(--accentbg)}
+.qcard:active{transform:translateY(1px)}
+.el-friendly{margin-bottom:2px}.el-friendly b{font-size:16px;font-weight:650}
+.logrow .plain b{font-weight:600}
+.c-status em{font-style:normal;color:var(--muted);font-size:11px;margin-left:4px}
+
+body.simple{zoom:1.15;--mono:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+body.simple .layout{min-height:calc(100vh / 1.15 - 34px)}
+body.simple .tree-panel,body.simple .detail-panel{max-height:calc(100vh / 1.15 - 120px)}
+body.simple .chat-log{max-height:calc(100vh / 1.15 - 320px)}
+body.simple .list-panel{max-height:calc(46vh / 1.15)}
+body.simple .sidebar{width:206px;padding:8px 0}
+body.simple .nav{height:auto;min-height:38px;padding:5px 14px;gap:11px}
+body.simple .nav svg{width:16px;height:16px}
+body.simple .nav .cap{display:block}
+body.simple .nav-group{padding:12px 14px 3px}
+body.simple .main{padding:18px 24px 34px}
+body.simple h1{font-size:19px;font-weight:650}
+body.simple .page-heading{margin-bottom:14px}
+body.simple .page-heading p{font-size:13px;max-width:660px;margin-top:3px}
+body.simple .section-title{font-size:14px;margin:16px 0 8px}
+body.simple .panel{border-radius:8px;padding:14px}
+body.simple .btn{height:30px;border-radius:6px;padding:0 14px;font-weight:600}
+body.simple .mode-switch,body.simple .search,body.simple .icon-btn{border-radius:6px}
+body.simple .search{height:30px}
+body.simple .chips{border-radius:6px}
+body.simple .chip{height:28px;padding:0 12px}
+body.simple .quick{display:block}
+body.simple .qcard{border-radius:8px;padding:12px 14px}
+body.simple .hero{padding:16px 18px;border-radius:8px;gap:20px}
+body.simple .hero-text h1{font-size:18px}
+body.simple .ring{width:116px}
+body.simple .ring b{font-size:30px}
+body.simple .ring::after{height:5px;border-radius:3px}
+body.simple .metrics{border-radius:8px}
+body.simple .metric{padding:10px 14px}
+body.simple .metric strong{font-size:15px;font-weight:600}
+body.simple .issues{gap:8px}
+body.simple .issue{border-radius:8px;padding:12px 14px;border-left-width:4px;gap:12px}
+body.simple .issue .sev{font:600 12px system-ui,sans-serif;min-width:0;align-self:flex-start;padding:2px 9px;border-radius:5px;white-space:nowrap}
+body.simple .issue.bad .sev{background:var(--redbg)}body.simple .issue.warn .sev{background:var(--yellowbg)}body.simple .issue.info .sev{background:var(--accentbg)}body.simple .issue.good .sev{background:var(--greenbg)}
+body.simple .issue b{font-size:14px}
+body.simple .issue p{font-size:13px;margin-top:3px}
+body.simple .issue .fix b{color:var(--text)}
+body.simple .issue ul{font:12px system-ui,sans-serif;margin-top:6px}
+body.simple .goods-wrap{margin-top:12px}
+body.simple .summary{display:block;margin:0 0 10px;font-size:14px}
+body.simple .statbar{display:none}
+body.simple .req{grid-template-columns:minmax(0,1.5fr) 170px 100px 80px 90px;min-height:38px;padding:6px 14px}
+body.simple .req .c-wf{display:none}
+body.simple .req .c-name{font:14px var(--mono)}
+body.simple .req .c-name small{font-size:12px}
+body.simple .c-status{font:13px var(--mono)}
+body.simple .req .c-type,body.simple .req .c-size,body.simple .req .c-time{font-size:13px;font-family:var(--mono)}
+body.simple .c-status::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--green);vertical-align:0}
+body.simple .c-status.warn::before{background:var(--yellow)}body.simple .c-status.bad::before{background:var(--red)}
+body.simple .req-head{font-size:12px;min-height:30px}
+body.simple .req.files{grid-template-columns:minmax(0,1fr) 110px 220px}
+body.simple #req-detail .row{padding:6px 0}
+body.simple .row .key,body.simple .row .value{font:13px var(--mono)}
+body.simple .tree-panel{display:none}
+body.simple.show-tree .tree-panel{display:block}
+body.simple .split{grid-template-columns:1fr}
+body.simple.show-tree .split{grid-template-columns:minmax(260px,1fr) minmax(320px,1.4fr)}
+body.simple .kv b{font:600 13px var(--mono)}
+body.simple .sub-h{font-size:14px;margin:16px 0 6px}
+body.simple .ctl{grid-template-columns:130px 1fr 56px;padding:4px 0}
+body.simple .ctl output{font-size:12px}
+body.simple .ctl-actions{margin-top:14px}
+body.simple .bm-layer{border-radius:6px}
+body.simple .logrow{font:13px/1.5 var(--mono);padding:6px 12px}
+body.simple .logrow .t{font-size:12px;width:70px}
+body.simple .logrow .plain{font-size:12px}
+body.simple .drow{padding:8px 14px}
+body.simple .drow b,body.simple .drow .v{font-family:var(--mono)}
+body.simple .tag{border-radius:4px}
+body.simple .metrics.wide .metric{grid-template-columns:230px 120px 1fr;padding:8px 14px}
+body.simple .metrics.wide .metric small{font-size:13px}
+body.simple .metrics.wide .metric strong{font-size:14px}
+body.simple .speed-head h2{font-size:16px}
+body.simple .msg{border-radius:8px;padding:8px 12px;font-size:13px}
+body.simple .go-btn{border-radius:6px;padding:3px 10px;font-size:12px}
+body.simple .chat-input textarea{height:52px}
+body.simple textarea{border-radius:6px}
+body.simple .note{font-size:12px}
+@media(max-width:900px){.quick-grid{grid-template-columns:1fr}body.simple .req{grid-template-columns:minmax(0,1fr) 130px 70px}body.simple .req .c-type,body.simple .req .c-time{display:none}body.simple .sidebar{width:170px}}
+@media(max-width:650px){body.simple .sidebar{width:46px}body.simple .nav{padding:0;justify-content:center}body.simple .nt{display:none}body.simple .layout{min-height:calc(100vh / 1.15 - 34px)}}
+
+.page-heading .button-group{flex:none;flex-wrap:nowrap}
+.metrics.wide .metric small small{display:inline;margin-left:5px}
+@media(max-width:900px){.page-heading .button-group{flex-wrap:wrap}}
+
+/* ===== Developer mode: same technical content, more room to read ===== */
+body:not(.simple){zoom:1.1;line-height:1.6}
+body:not(.simple) .layout{min-height:calc(100vh / 1.1 - 34px)}
+body:not(.simple) .tree-panel,body:not(.simple) .detail-panel{max-height:calc(100vh / 1.1 - 120px)}
+body:not(.simple) .chat-log{max-height:calc(100vh / 1.1 - 300px)}
+body:not(.simple) .list-panel{max-height:calc(52vh / 1.1)}
+body:not(.simple){--muted:#aab0b8}
+:root[data-theme=light] body:not(.simple){--muted:#555b63}
+body:not(.simple) .topbar{height:36px}
+body:not(.simple) .sidebar{width:178px;padding:8px 0}
+body:not(.simple) .nav{height:32px;padding:0 14px;gap:10px}
+body:not(.simple) .nav-group{padding:14px 14px 4px}
+body:not(.simple) .main{padding:18px 24px 32px}
+body:not(.simple) .page-heading{margin-bottom:16px}
+body:not(.simple) .page-heading p{margin-top:4px}
+body:not(.simple) h1{font-size:15px}
+body:not(.simple) .section-title{font-size:13px;margin:18px 0 8px}
+body:not(.simple) .panel{padding:14px}
+body:not(.simple) .panel-h{font-size:13px;margin-bottom:8px}
+body:not(.simple) .btn{height:28px;padding:0 13px}
+body:not(.simple) .search{height:28px}
+body:not(.simple) .chip{height:28px;padding:0 11px;font-size:12px}
+body:not(.simple) .hero{padding:12px 16px;gap:20px;margin-bottom:12px}
+body:not(.simple) .hero-text h1{font-size:15px}
+body:not(.simple) .ring b{font-size:24px}
+body:not(.simple) .metrics,body:not(.simple) .statbar{margin-bottom:12px}
+body:not(.simple) .metric{padding:9px 14px}
+body:not(.simple) .metric small{font-size:12px}
+body:not(.simple) .metric strong{font-size:13px}
+body:not(.simple) .stat{padding:6px 14px}
+body:not(.simple) .stat small{font-size:12px}
+body:not(.simple) .stat b{font-size:13px}
+body:not(.simple) .issues{gap:8px}
+body:not(.simple) .issue{padding:10px 14px;gap:14px}
+body:not(.simple) .issue .sev{min-width:62px;font-size:12px}
+body:not(.simple) .issue p{margin-top:3px}
+body:not(.simple) .issue ul{margin-top:6px;font-size:12px;line-height:1.7}
+body:not(.simple) .goods{gap:5px}
+body:not(.simple) .req{min-height:32px;padding:5px 14px;gap:14px}
+body:not(.simple) .req-head{min-height:30px;font-size:12px}
+body:not(.simple) .req .c-name{font-size:13px}
+body:not(.simple) .req .c-name small{font-size:12px;margin-left:10px}
+body:not(.simple) .req .c-status{font-size:12px}
+body:not(.simple) .req .c-type,body:not(.simple) .req .c-size,body:not(.simple) .req .c-time{font-size:12px}
+body:not(.simple) .bar{height:6px}
+body:not(.simple) .tool-row{margin-bottom:12px}
+body:not(.simple) .tree{font-size:13px;line-height:24px}
+body:not(.simple) .tree-node{padding:0 6px}
+body:not(.simple) .tree-children{padding-left:16px;margin-left:8px}
+body:not(.simple) .el-sel{font-size:13px;line-height:1.7}
+body:not(.simple) .el-path{font-size:12px;margin:4px 0 10px}
+body:not(.simple) .el-text{padding:8px 10px;margin:8px 0}
+body:not(.simple) .kv{gap:3px 16px;margin:8px 0 12px}
+body:not(.simple) .kv b{font-size:13px}
+body:not(.simple) .sub-h{font-size:13px;margin:18px 0 8px}
+body:not(.simple) .bm-layer{padding:22px 32px}
+body:not(.simple) .ctl{grid-template-columns:120px 1fr 56px;padding:5px 0}
+body:not(.simple) .ctl output{font-size:12px}
+body:not(.simple) .ctl-actions{margin-top:14px}
+body:not(.simple) .row{padding:6px 0}
+body:not(.simple) .row .key,body:not(.simple) .row .value{font-size:12px}
+body:not(.simple) #req-detail{margin-top:12px}
+body:not(.simple) .logrow{padding:6px 14px;gap:12px;font-size:13px;line-height:1.6}
+body:not(.simple) .logrow::before{margin-top:7px}
+body:not(.simple) .logrow .t{font-size:12px;width:72px}
+body:not(.simple) .logrow .plain{font-size:12px;margin-top:3px}
+body:not(.simple) .drow{padding:8px 14px;gap:14px}
+body:not(.simple) .drow b{font-size:13px}
+body:not(.simple) .drow .v{font-size:12px}
+body:not(.simple) .metrics.wide .metric{grid-template-columns:220px 130px 1fr;padding:8px 14px}
+body:not(.simple) .metrics.wide .metric small{font-size:13px}
+body:not(.simple) .metrics.wide .metric strong{font-size:13px}
+body:not(.simple) .msg{padding:8px 12px}
+body:not(.simple) textarea{font-size:13px;padding:8px 10px}
+body:not(.simple) .note,body:not(.simple) .small{font-size:12px}
+body:not(.simple) .req{grid-template-columns:minmax(0,1.6fr) 215px 104px 86px 74px minmax(90px,1fr)}
+body:not(.simple) .req.files{grid-template-columns:minmax(0,1fr) 120px 240px}

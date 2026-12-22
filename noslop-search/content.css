@@ -1,0 +1,6 @@
+[data-noslop] { display: none !important; }
+/* best-effort selectors for known AI answer boxes (sites change these often) */
+html:not(.noslop-reveal) #b_copilot, html:not(.noslop-reveal) .b_copilot,
+html:not(.noslop-reveal) #llm-answer, html:not(.noslop-reveal) [data-testid="ai-answer"] { display: none !important; }
+/* "Show" peek: hidden items come back, dimmed and outlined */
+html.noslop-reveal [data-noslop] { display: revert !important; opacity: .5; outline: 2px dashed #e5484d; outline-offset: 2px; }

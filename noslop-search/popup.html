@@ -1,0 +1,145 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --bg:#fff; --card:#f4f5f7; --line:#e3e5ea; --txt:#16181d; --sub:#6b7080; --acc:#e5484d; --ok:#2da44e; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#15171c; --card:#1e2128; --line:#2c2f38; --txt:#ececef; --sub:#8e92a0; } }
+  :root[data-theme="dark"] { --bg:#15171c; --card:#1e2128; --line:#2c2f38; --txt:#ececef; --sub:#8e92a0; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { width: 360px; margin: 0; background: var(--bg); color: var(--txt); font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+  header img { width: 30px; height: 30px; flex: none; }
+  header h1 { font-size: 15px; margin: 0; flex: 1; }
+  header h1 small { display: block; font-weight: 400; font-size: 12px; color: var(--sub); margin-top: 1px; }
+  .stat b { color: var(--acc); }
+  nav, .seg { display: flex; gap: 4px; background: var(--card); padding: 3px; border-radius: 9px; }
+  nav { margin: 0 16px 10px; }
+  nav button, .seg button { flex: 1; border: 0; background: none; color: var(--sub); padding: 6px 0; border-radius: 7px; font: inherit; font-weight: 600; cursor: pointer; }
+  nav button.on, .seg button.on { background: var(--bg); color: var(--txt); box-shadow: 0 1px 3px #0002; }
+  nav .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-left: 5px; vertical-align: middle; }
+  main { padding: 0 16px 8px; transition: opacity .15s; }
+  body.off main, body.off nav { opacity: .45; pointer-events: none; }
+  .panel { display: none; } .panel.on { display: block; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:last-child { border-bottom: 0; }
+  .row .t { flex: 1; } .row .t b { display: block; font-weight: 600; } .row .t span { color: var(--sub); font-size: 12px; }
+  input.sw { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; border-radius: 10px; background: var(--line); position: relative; cursor: pointer; flex: none; transition: background .15s; margin: 0; }
+  input.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px #0004; }
+  input.sw:checked { background: var(--acc); } input.sw:checked::after { transform: translateX(16px); }
+  label.f { display: block; font-weight: 600; margin: 12px 0 4px; }
+  label.f span { font-weight: 400; color: var(--sub); font-size: 12px; }
+  input[type=password], input[type=text], select { width: 100%; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 12.5px ui-monospace, Menlo, Consolas, monospace; }
+  .keyrow { display: flex; gap: 6px; } .keyrow button { flex: none; }
+  .btn { background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; background: var(--card); color: var(--sub); }
+  .pill.ok { background: #2da44e22; color: var(--ok); } .pill.bad { background: #e5484d22; color: var(--acc); }
+  .note { color: var(--sub); font-size: 12px; margin: 8px 0 0; }
+  .note a { color: var(--acc); }
+  .actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 12px; color: var(--sub); font-size: 12px; }
+  footer button { background: none; border: 0; color: var(--sub); cursor: pointer; font: inherit; text-decoration: underline; padding: 0; }
+  #saved { opacity: 0; transition: opacity .3s; width: 40px; } #saved.show { opacity: 1; }
+  .presets { margin: 2px 0 0; } .presets .note { margin: 6px 2px 4px; min-height: 16px; }
+  .lh { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 6px; }
+  .cnt { color: var(--sub); font-size: 12px; }
+  .addrow { display: flex; gap: 6px; } .addrow input { flex: 1; min-width: 0; }
+  .addrow input.err { border-color: var(--acc); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 108px; overflow-y: auto; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 3px 4px 3px 10px; font-size: 12px; }
+  .chip button { border: 0; background: none; color: var(--sub); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 5px; border-radius: 50%; }
+  .chip button:hover { color: var(--acc); }
+  .empty { color: var(--sub); font-size: 12px; }
+  /* welcome */
+  #welcome { padding: 22px 18px 18px; text-align: center; }
+  #welcome img { width: 56px; height: 56px; }
+  #welcome h2 { margin: 8px 0 2px; font-size: 18px; }
+  #welcome p.lead { color: var(--sub); margin: 0 0 14px; }
+  .pcard { display: block; width: 100%; text-align: left; background: var(--card); border: 2px solid transparent; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; color: var(--txt); font: inherit; }
+  .pcard b { display: block; } .pcard span { color: var(--sub); font-size: 12px; }
+  .pcard.sel { border-color: var(--acc); }
+  #welcome .actions { justify-content: center; }
+  #welcome input[type=password] { text-align: center; }
+  .steps { color: var(--sub); font-size: 12px; margin-top: 14px; }
+  body.welcoming > header, body.welcoming > nav, body.welcoming > main, body.welcoming > footer { display: none; }
+</style></head>
+<body>
+  <header>
+    <img src="icons/icon128.png" alt="">
+    <h1>NoSlop Search<small class="stat" id="stat">&nbsp;</small></h1>
+    <input type="checkbox" class="sw" id="enabled" title="Turn NoSlop on or off">
+  </header>
+
+  <nav>
+    <button data-tab="filters" class="on">Filters</button>
+    <button data-tab="ai">AI <span class="dot" id="aidot" hidden></span></button>
+    <button data-tab="lists">Lists</button>
+  </nav>
+
+  <main>
+    <section class="panel on" id="tab-filters">
+      <div class="presets">
+        <div class="seg" id="presets">
+          <button data-preset="light">Light</button><button data-preset="balanced">Balanced</button><button data-preset="strict">Strict</button>
+        </div>
+        <p class="note" id="presetnote"></p>
+      </div>
+      <label class="row"><div class="t"><b>Always use Google's Web tab</b><span>Opens Web instead of All. Removes AI Overviews</span></div><input type="checkbox" class="sw" id="webOnly"></label>
+      <label class="row"><div class="t"><b>Hide AI answer boxes</b><span>Google, Bing, DuckDuckGo, Brave</span></div><input type="checkbox" class="sw" id="hideAnswers"></label>
+      <label class="row"><div class="t"><b>Hide AI-sounding results</b><span>Pages using phrases like "delve into"</span></div><input type="checkbox" class="sw" id="hideSlop"></label>
+      <label class="row"><div class="t"><b>No AI art in Images</b><span>Excludes Midjourney and "AI generated" terms</span></div><input type="checkbox" class="sw" id="imageFilter"></label>
+      <label class="row"><div class="t"><b>Pre-2023 for timeless topics</b><span>History, science, recipes. Never news or prices</span></div><input type="checkbox" class="sw" id="preAI"></label>
+      <label class="row"><div class="t"><b>Show "N hidden" button on pages</b><span>Lets you peek at what was hidden</span></div><input type="checkbox" class="sw" id="pagePill"></label>
+    </section>
+
+    <section class="panel" id="tab-ai">
+      <div class="row" style="cursor:default"><div class="t"><b>Gemini AI</b><span>Smarter "is this timeless?" detection</span></div><span class="pill" id="aipill">Off</span></div>
+      <label class="row"><div class="t"><b>Use Gemini</b><span>Falls back to keywords if it fails</span></div><input type="checkbox" class="sw" id="useAI"></label>
+      <label class="f" for="geminiKey">API key <span>(saved on this device only)</span></label>
+      <div class="keyrow"><input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off"><button class="btn" id="eye" type="button">Show</button></div>
+      <label class="f" for="geminiModel">Model</label>
+      <select id="geminiModel">
+        <option>gemini-3.1-flash-lite</option><option>gemini-3.5-flash-lite</option>
+        <option>gemini-3.5-flash</option><option>gemini-3.6-flash</option>
+      </select>
+      <div class="actions"><button class="btn primary" id="test" type="button">Test connection</button><span class="pill" id="status" hidden></span></div>
+      <p class="note">With AI on, your Google search text is sent to Google's Gemini API. No key? <a href="https://aistudio.google.com/apikey" target="_blank">Get a free one</a>.</p>
+    </section>
+
+    <section class="panel" id="tab-lists">
+      <div class="lh"><b>Blocked sites</b><span class="cnt" id="cnt-blockedDomains"></span></div>
+      <div class="addrow"><input type="text" id="in-blockedDomains" placeholder="example.com" autocomplete="off" spellcheck="false"><button class="btn primary" type="button" data-add="blockedDomains">Add</button></div>
+      <div class="chips" id="chips-blockedDomains"></div>
+      <p class="note">Tip: right-click any search result link to block it.</p>
+
+      <div class="lh" style="margin-top:14px"><b>AI words &amp; phrases</b><span class="cnt" id="cnt-slopPhrases"></span></div>
+      <div class="addrow"><input type="text" id="in-slopPhrases" placeholder="e.g. delve into" autocomplete="off" spellcheck="false"><button class="btn primary" type="button" data-add="slopPhrases">Add</button></div>
+      <div class="chips" id="chips-slopPhrases"></div>
+    </section>
+  </main>
+
+  <footer><span id="saved">Saved</span><button id="theme" type="button">Theme: Auto</button><button id="reset" type="button">Reset</button></footer>
+
+  <section id="welcome" hidden>
+    <img src="icons/icon128.png" alt="">
+    <h2>Welcome to NoSlop</h2>
+    <div id="w1">
+      <p class="lead">How strict should we be?</p>
+      <button class="pcard" data-wp="light" type="button"><b>Light</b><span>Hides AI answer boxes only</span></button>
+      <button class="pcard sel" data-wp="balanced" type="button"><b>Balanced (recommended)</b><span>Also hides AI-sounding results and AI art</span></button>
+      <button class="pcard" data-wp="strict" type="button"><b>Strict</b><span>Plain Web tab, plus older results for timeless topics</span></button>
+      <div class="actions"><button class="btn primary" id="wnext" type="button">Next</button></div>
+      <p class="steps">Step 1 of 2</p>
+    </div>
+    <div id="w2" hidden>
+      <p class="lead">Optional: add a Gemini key for smarter timeless-topic detection (used with Strict).</p>
+      <input type="password" id="wkey" placeholder="AIza... (optional)" autocomplete="off">
+      <p class="note">Stays on this device. <a href="https://aistudio.google.com/apikey" target="_blank">Get a free key</a></p>
+      <div class="actions"><button class="btn" id="wskip" type="button">Skip</button><button class="btn primary" id="wfinish" type="button">Finish</button></div>
+      <p class="steps">Step 2 of 2 · Change anything later in this popup</p>
+    </div>
+  </section>
+
+  <script src="defaults.js"></script>
+  <script src="popup.js"></script>
+</body></html>

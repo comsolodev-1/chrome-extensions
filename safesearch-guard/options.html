@@ -2,49 +2,119 @@
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>SafeSearch Guard Settings</title>
-  <style>
-    body { font-family: Arial, sans-serif; max-width:520px; margin:40px auto; padding:0 16px; }
-    input, textarea { width:100%; padding:8px; box-sizing:border-box; margin:6px 0 12px; }
-    textarea { height:110px; }
-    button { padding:8px 16px; cursor:pointer; margin-right:8px; }
-    .hide { display:none; } #msg { color:#2e7d32; min-height:18px; } .err { color:#c62828 !important; }
-    hr { margin:24px 0; border:0; border-top:1px solid #ddd; }
-  </style>
+  <title>SafeSearch Guard</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h2>SafeSearch Guard</h2>
-  <div id="msg"></div>
+<div class="wrap">
 
-  <div id="setup" class="hide">
-    <p>Set a password. You will need it to change settings or open the extensions page.</p>
-    <input id="newpw" type="password" placeholder="New password (min 6 characters)">
-    <button id="setpw">Save password</button>
-  </div>
+  <!-- FIRST-TIME SETUP -->
+  <section id="setup" class="card hide">
+    <div class="steps"><span class="dot on" id="d1">1</span><span class="dot" id="d2">2</span><span class="dot" id="d3">3</span></div>
 
-  <div id="login" class="hide">
-    <p>Enter the password to continue.</p>
-    <input id="pw" type="password" placeholder="Password">
-    <button id="loginbtn">Unlock</button>
-  </div>
+    <div id="s1">
+      <h1>Create a password</h1>
+      <p>You will need it to change settings or open the extensions page.</p>
+      <label>Password</label>
+      <input id="pw1" type="password" placeholder="At least 6 characters">
+      <label>Confirm password</label>
+      <input id="pw2" type="password" placeholder="Type it again">
+      <div class="row" style="margin-top:12px"><input id="showpw" type="checkbox"><label for="showpw">Show password</label></div>
+      <div class="msg" id="m1"></div>
+      <button id="next1">Continue</button>
+    </div>
 
-  <div id="panel" class="hide">
-    <label>Extra blocked words (one per line)</label>
-    <textarea id="words"></textarea>
-    <label>Extra blocked websites (one per line, like example.com)</label>
-    <textarea id="sites"></textarea>
-    <button id="save">Save lists</button>
-    <button id="lockbtn">Lock</button>
-    <hr>
-    <label><input id="aienabled" type="checkbox" style="width:auto"> Turn on AI check for searches</label>
-    <label>Anthropic API key</label>
-    <input id="apikey" type="password" placeholder="sk-ant-... (leave blank to keep the saved key)">
-    <button id="saveai">Save AI settings</button>
-    <hr>
-    <label>Change password</label>
-    <input id="changepw" type="password" placeholder="New password (min 6 characters)">
-    <button id="changebtn">Change</button>
-  </div>
-  <script type="module" src="options.js"></script>
+    <div id="s2" class="hide">
+      <h1>Save your recovery code</h1>
+      <p>If you forget your password, this code is the only way to reset it. Write it down or take a photo. It is shown only once.</p>
+      <div class="code" id="code1"></div>
+      <button class="ghost" id="copy1" style="margin-top:0">Copy code</button>
+      <div class="row" style="margin-top:16px"><input id="saved" type="checkbox"><label for="saved">I saved my recovery code</label></div>
+      <button id="next2" disabled>Continue</button>
+    </div>
+
+    <div id="s3" class="hide">
+      <h1>AI check (optional)</h1>
+      <p>Gemini can catch searches that are not on the word list, like misspellings or Tagalog. You can skip this and turn it on later.</p>
+      <label>Gemini API key</label>
+      <input id="key3" type="password" placeholder="AIza...">
+      <div class="hint">Get a free key at aistudio.google.com</div>
+      <button id="finish">Finish</button>
+      <button class="ghost" id="skip">Skip</button>
+    </div>
+  </section>
+
+  <!-- LOGIN -->
+  <section id="login" class="card narrow hide">
+    <h1>Settings are locked</h1>
+    <p>Enter your password to continue.</p>
+    <input id="pw" type="password" placeholder="Password" autofocus>
+    <div class="msg" id="m2"></div>
+    <button id="loginbtn" style="width:100%;margin-right:0">Unlock</button>
+    <button class="link" id="forgot">Forgot password?</button>
+
+    <div id="resetbox" class="hide">
+      <label>Recovery code</label>
+      <input id="rc" type="text" placeholder="XXXX-XXXX-XXXX-XXXX">
+      <label>New password</label>
+      <input id="rpw" type="password" placeholder="At least 6 characters">
+      <div class="msg" id="m3"></div>
+      <button id="resetbtn" class="ghost">Reset password</button>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="settings" class="hide">
+    <div class="top">
+      <h1>SafeSearch Guard</h1>
+      <button class="ghost" id="lockbtn">Lock now</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="t-block">Blocking</button>
+      <button class="tab" data-tab="t-ai">AI check</button>
+      <button class="tab" data-tab="t-sec">Security</button>
+    </div>
+
+    <div class="card" id="t-block">
+      <h2>Your own blocked words and sites</h2>
+      <p>These are added on top of the built-in list.</p>
+      <label>Words (one per line)</label>
+      <textarea id="words" placeholder="example word"></textarea>
+      <label>Websites (one per line)</label>
+      <textarea id="sites" placeholder="example.com"></textarea>
+      <button id="save">Save</button>
+    </div>
+
+    <div class="card hide" id="t-ai">
+      <h2>AI check with Gemini</h2>
+      <p>Searches that pass the lists are checked by Gemini. If it is unreachable, the search is allowed.</p>
+      <div class="row"><input id="aienabled" type="checkbox"><label for="aienabled">Turn on AI check</label></div>
+      <label>Gemini API key</label>
+      <input id="apikey" type="password" placeholder="AIza...">
+      <label>Model name</label>
+      <input id="model" type="text" placeholder="gemini-2.5-flash">
+      <button id="saveai">Save</button>
+      <button class="ghost" id="testai">Test</button>
+    </div>
+
+    <div class="card hide" id="t-sec">
+      <h2>Auto-lock</h2>
+      <p>Settings lock again after this long.</p>
+      <select id="lockmin">
+        <option value="5">5 minutes</option><option value="10">10 minutes</option>
+        <option value="30">30 minutes</option><option value="60">1 hour</option>
+      </select>
+      <h2 style="margin-top:26px">Change password</h2>
+      <input id="changepw" type="password" placeholder="New password (at least 6 characters)">
+      <button id="changebtn">Change password</button>
+      <h2 style="margin-top:26px">Recovery code</h2>
+      <p>Making a new code makes the old one stop working.</p>
+      <div class="code hide" id="code2"></div>
+      <button class="ghost" id="newcode" style="margin-top:0">Make a new recovery code</button>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script type="module" src="options.js"></script>
 </body>
 </html>

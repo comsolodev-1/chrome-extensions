@@ -1,11 +1,16 @@
-import { getLists, hasPassword, isUnlocked } from "./common.js";
+import { getLists, hasPassword, isUnlocked, geminiPool, DEFAULT_MODELS } from "./common.js";
+
+async function block(tabId, reason) {
+  const { blockedCount = 0 } = await chrome.storage.local.get("blockedCount");
+  await chrome.storage.local.set({ blockedCount: blockedCount + 1 });
+  chrome.tabs.update(tabId, { url: chrome.runtime.getURL("blocked.html?r=" + reason) });
+}
 
 const QUERY_KEYS = ["q", "p", "query", "search_query", "text", "k", "wd"];
 const SEARCH_HOSTS = [
   "google.", "bing.com", "duckduckgo.com", "yahoo.com",
   "youtube.com", "yandex.", "baidu.com", "ecosia.org", "brave.com"
 ];
-const MODEL = "claude-haiku-5-5";
 
 const SYSTEM_PROMPT =
   "You are a content filter for a web browser. The user message contains a web search query inside <query> tags. " +
@@ -24,34 +29,33 @@ async function aiBlocks(query) {
   if (!q) return false;
   if (cache.has(q)) return cache.get(q);
 
-  const { aiEnabled, apiKey } = await chrome.storage.local.get(["aiEnabled", "apiKey"]);
-  if (!aiEnabled || !apiKey) return false;
+  const { aiEnabled, geminiKey, geminiModels } =
+    await chrome.storage.local.get(["aiEnabled", "geminiKey", "geminiModels"]);
+  if (!aiEnabled || !geminiKey) return false;
+  const models = geminiModels?.length ? geminiModels : DEFAULT_MODELS;
 
-  try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true"
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 5,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: `<query>${q}</query>` }]
-      })
-    });
-    if (!res.ok) return false; // if the AI is unavailable, do not break searching
-    const data = await res.json();
-    const answer = (data.content?.[0]?.text || "").toUpperCase();
-    const result = answer.includes("BLOCK");
-    cache.set(q, result);
-    return result;
-  } catch {
-    return false;
+  const body = {
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents: [{ role: "user", parts: [{ text: `<query>${q}</query>` }] }],
+    generationConfig: { temperature: 0 }
+  };
+  const usable = (d) =>
+    !!d.promptFeedback?.blockReason ||
+    d.candidates?.[0]?.finishReason === "SAFETY" ||
+    !!d.candidates?.[0]?.content?.parts?.length;
+
+  // Tries each model in order until one answers. If all fail, the search is allowed.
+  const out = await geminiPool(geminiKey, models, body, usable);
+  if (!out) return false;
+
+  const cand = out.data.candidates?.[0];
+  let result = !!out.data.promptFeedback?.blockReason || cand?.finishReason === "SAFETY";
+  if (!result) {
+    const text = (cand?.content?.parts || []).map((p) => p.text || "").join("").toUpperCase();
+    result = text.includes("BLOCK");
   }
+  cache.set(q, result);
+  return result;
 }
 
 async function check(details) {
@@ -62,26 +66,26 @@ async function check(details) {
 
   const { words, sites } = await getLists();
   const host = url.hostname.replace(/^www\./, "");
-  let bad = sites.some((s) => host === s || host.endsWith("." + s));
+  let reason = sites.some((s) => host === s || host.endsWith("." + s)) ? "site" : "";
   let searchText = "";
 
-  if (!bad && SEARCH_HOSTS.some((h) => host.includes(h))) {
+  if (!reason && SEARCH_HOSTS.some((h) => host.includes(h))) {
     for (const key of QUERY_KEYS) {
       const val = url.searchParams.get(key);
       if (!val) continue;
       if (!searchText) searchText = val;
       const t = normalize(val);
       if (words.some((w) => t.includes(" " + w + " ") || t.includes(" " + w + "s "))) {
-        bad = true;
+        reason = "word";
         break;
       }
     }
   }
 
   // Lists did not catch it: ask the AI
-  if (!bad && searchText) bad = await aiBlocks(searchText);
+  if (!reason && searchText && (await aiBlocks(searchText))) reason = "ai";
 
-  if (bad) chrome.tabs.update(details.tabId, { url: chrome.runtime.getURL("blocked.html") });
+  if (reason) block(details.tabId, reason);
 }
 
 chrome.webNavigation.onBeforeNavigate.addListener(check);
@@ -96,7 +100,16 @@ chrome.tabs.onUpdated.addListener(async (tabId, info) => {
   chrome.tabs.update(tabId, { url: chrome.runtime.getURL("unlock.html") });
 });
 
-// First install: ask the user to set a password
+// Show a "!" on the icon until setup is finished
+async function updateBadge() {
+  const done = await hasPassword();
+  chrome.action.setBadgeText({ text: done ? "" : "!" });
+  chrome.action.setBadgeBackgroundColor({ color: "#f59e0b" });
+}
 chrome.runtime.onInstalled.addListener(async (d) => {
-  if (d.reason === "install" && !(await hasPassword())) chrome.runtime.openOptionsPage();
+  await updateBadge();
+  if (d.reason === "install") {
+    try { await chrome.action.openPopup(); } catch { /* user can click the icon */ }
+  }
 });
+chrome.runtime.onStartup.addListener(updateBadge);

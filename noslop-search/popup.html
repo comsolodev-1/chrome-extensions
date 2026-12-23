@@ -62,6 +62,20 @@
   #welcome input[type=password] { text-align: center; }
   .steps { color: var(--sub); font-size: 12px; margin-top: 14px; }
   body.welcoming > header, body.welcoming > nav, body.welcoming > main, body.welcoming > footer { display: none; }
+  textarea { width: 100%; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 12px ui-monospace, Menlo, Consolas, monospace; height: 70px; resize: vertical; }
+  code#keyMask { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 12.5px ui-monospace, Menlo, Consolas, monospace; }
+  nav .dot.warn { background: #e8a33d; }
+  .subrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .subrow:last-child { border-bottom: 0; }
+  .subrow .t { flex: 1; min-width: 0; } .subrow .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .subrow .t span { color: var(--sub); font-size: 12px; } .subrow .t span.bad { color: var(--acc); }
+  .xbtn { border: 0; background: none; color: var(--sub); cursor: pointer; font-size: 16px; padding: 0 4px; } .xbtn:hover { color: var(--acc); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 10px; }
+  .grid div { background: var(--card); border-radius: 10px; padding: 10px; text-align: center; }
+  .grid b { display: block; font-size: 20px; } .grid span { color: var(--sub); font-size: 11.5px; }
+  .kv { display: flex; justify-content: space-between; padding: 4px 0; color: var(--sub); } .kv b { color: var(--txt); font-weight: 600; }
+  .seg.small { margin: 4px 0 0; }
+  .msg { min-height: 16px; }
 </style></head>
 <body>
   <header>
@@ -74,6 +88,7 @@
     <button data-tab="filters" class="on">Filters</button>
     <button data-tab="ai">AI <span class="dot" id="aidot" hidden></span></button>
     <button data-tab="lists">Lists</button>
+    <button data-tab="more">More</button>
   </nav>
 
   <main>
@@ -84,7 +99,7 @@
         </div>
         <p class="note" id="presetnote"></p>
       </div>
-      <label class="row"><div class="t"><b>Always use Google's Web tab</b><span>Opens Web instead of All. Removes AI Overviews</span></div><input type="checkbox" class="sw" id="webOnly"></label>
+      <label class="row"><div class="t"><b>Use the no-AI view</b><span>Google: Web tab. DuckDuckGo: its No-AI site</span></div><input type="checkbox" class="sw" id="webOnly"></label>
       <label class="row"><div class="t"><b>Hide AI answer boxes</b><span>Google, Bing, DuckDuckGo, Brave</span></div><input type="checkbox" class="sw" id="hideAnswers"></label>
       <label class="row"><div class="t"><b>Hide AI-sounding results</b><span>Pages using phrases like "delve into"</span></div><input type="checkbox" class="sw" id="hideSlop"></label>
       <label class="row"><div class="t"><b>No AI art in Images</b><span>Excludes Midjourney and "AI generated" terms</span></div><input type="checkbox" class="sw" id="imageFilter"></label>
@@ -93,17 +108,32 @@
     </section>
 
     <section class="panel" id="tab-ai">
-      <div class="row" style="cursor:default"><div class="t"><b>Gemini AI</b><span>Smarter "is this timeless?" detection</span></div><span class="pill" id="aipill">Off</span></div>
-      <label class="row"><div class="t"><b>Use Gemini</b><span>Falls back to keywords if it fails</span></div><input type="checkbox" class="sw" id="useAI"></label>
-      <label class="f" for="geminiKey">API key <span>(saved on this device only)</span></label>
-      <div class="keyrow"><input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off"><button class="btn" id="eye" type="button">Show</button></div>
+      <div class="row" style="cursor:default"><div class="t"><b>Gemini AI</b><span id="aihealth">Add a key to enable</span></div><span class="pill" id="aipill">No key</span></div>
+      <label class="row"><div class="t"><b>Use Gemini</b><span>Timeless-topic detection. Falls back to keywords if it fails</span></div><input type="checkbox" class="sw" id="useAI"></label>
+
+      <label class="f">API key</label>
+      <div id="keyView" hidden>
+        <div class="keyrow"><code id="keyMask"></code><button class="btn" id="keyChange" type="button">Change</button><button class="btn" id="keyRemove" type="button">Remove</button></div>
+      </div>
+      <div id="keyEdit">
+        <div class="keyrow"><input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off"><button class="btn" id="eye" type="button">Show</button></div>
+        <div class="actions"><button class="btn primary" id="keySave" type="button">Save key</button><button class="btn" id="keyCancel" type="button" hidden>Cancel</button></div>
+      </div>
+      <label class="row"><div class="t"><b>Sync key across my devices</b><span>Uses your browser account sync. Off keeps it on this device only</span></div><input type="checkbox" class="sw" id="syncKey"></label>
+
       <label class="f" for="geminiModel">Model</label>
       <select id="geminiModel">
         <option>gemini-3.1-flash-lite</option><option>gemini-3.5-flash-lite</option>
         <option>gemini-3.5-flash</option><option>gemini-3.6-flash</option>
       </select>
       <div class="actions"><button class="btn primary" id="test" type="button">Test connection</button><span class="pill" id="status" hidden></span></div>
-      <p class="note">With AI on, your Google search text is sent to Google's Gemini API. No key? <a href="https://aistudio.google.com/apikey" target="_blank">Get a free one</a>.</p>
+
+      <label class="f">Check result snippets <span>(optional, less reliable)</span></label>
+      <div class="seg small" id="scoreMode">
+        <button data-mode="off">Off</button><button data-mode="label">Label</button><button data-mode="hide">Hide</button>
+      </div>
+      <p class="note" id="scoreNote"></p>
+      <p class="note">With AI on, search text (and result snippets if enabled) is sent to Google's Gemini API. No key? <a href="https://aistudio.google.com/apikey" target="_blank">Get a free one</a>.</p>
     </section>
 
     <section class="panel" id="tab-lists">
@@ -115,6 +145,34 @@
       <div class="lh" style="margin-top:14px"><b>AI words &amp; phrases</b><span class="cnt" id="cnt-slopPhrases"></span></div>
       <div class="addrow"><input type="text" id="in-slopPhrases" placeholder="e.g. delve into" autocomplete="off" spellcheck="false"><button class="btn primary" type="button" data-add="slopPhrases">Add</button></div>
       <div class="chips" id="chips-slopPhrases"></div>
+
+      <div class="lh" style="margin-top:14px"><b>Subscribed lists</b><span class="cnt" id="cnt-subs"></span></div>
+      <div class="addrow"><input type="text" id="in-sub" placeholder="https://.../list.txt" autocomplete="off" spellcheck="false"><button class="btn primary" type="button" id="subAdd">Add</button></div>
+      <div class="chips" id="suggest"></div>
+      <div id="sublist"></div>
+      <p class="note msg" id="submsg"></p>
+    </section>
+
+    <section class="panel" id="tab-more">
+      <div class="lh"><b>Your impact</b><span class="cnt" id="since"></span></div>
+      <div class="grid">
+        <div><b id="st-total">0</b><span>hidden total</span></div>
+        <div><b id="st-today">0</b><span>today</span></div>
+        <div><b id="st-answers">0</b><span>AI boxes</span></div>
+      </div>
+      <div class="kv"><span>Blocked sites</span><b id="st-blocked">0</b></div>
+      <div class="kv"><span>Subscribed lists</span><b id="st-lists">0</b></div>
+      <div class="kv"><span>AI-sounding phrases</span><b id="st-phrases">0</b></div>
+      <div class="kv"><span>Gemini snippet check</span><b id="st-ai">0</b></div>
+      <div class="actions"><button class="btn" id="statsReset" type="button">Reset stats</button></div>
+
+      <div class="lh" style="margin-top:16px"><b>Backup</b></div>
+      <div class="actions" style="margin-top:0"><button class="btn" id="expCopy" type="button">Copy settings</button><button class="btn" id="expDl" type="button">Download</button></div>
+      <label class="f" for="importBox" style="margin-top:10px">Restore <span>paste exported settings</span></label>
+      <textarea id="importBox" spellcheck="false" placeholder='{"noslop": 1, ...}'></textarea>
+      <div class="actions"><button class="btn primary" id="impGo" type="button">Import</button><span class="note msg" id="impMsg" style="margin:0"></span></div>
+      <p class="note">Your API key is never included in exports.</p>
+      <p class="note" id="about"></p>
     </section>
   </main>
 

@@ -1,31 +1,66 @@
 {
   "manifest_version": 3,
   "name": "NoSlop Search",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Blocks AI Overviews, AI answer boxes, AI-generated image spam and AI slop results on Google, Bing, DuckDuckGo and Brave.",
-  "permissions": ["storage", "contextMenus"],
-  "host_permissions": ["https://generativelanguage.googleapis.com/*"],
-  "background": { "service_worker": "background.js" },
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_popup": "popup.html",
     "default_title": "NoSlop Search"
   },
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "content_scripts": [
     {
       "matches": [
-        "https://www.google.com/*", "https://www.google.com.ph/*", "https://www.google.co.uk/*",
-        "https://www.google.ca/*", "https://www.google.com.au/*", "https://www.google.de/*",
-        "https://www.google.fr/*", "https://www.google.es/*", "https://www.google.it/*",
-        "https://www.google.co.in/*", "https://www.google.co.jp/*", "https://www.google.com.br/*",
-        "https://www.google.nl/*", "https://www.google.com.sg/*", "https://www.google.com.my/*",
-        "https://www.bing.com/*",
-        "https://duckduckgo.com/*",
-        "https://search.brave.com/*"
+        "https://www.google.com/search*",
+        "https://www.google.com.ph/search*",
+        "https://www.google.co.uk/search*",
+        "https://www.google.ca/search*",
+        "https://www.google.com.au/search*",
+        "https://www.google.de/search*",
+        "https://www.google.fr/search*",
+        "https://www.google.es/search*",
+        "https://www.google.it/search*",
+        "https://www.google.co.in/search*",
+        "https://www.google.co.jp/search*",
+        "https://www.google.com.br/search*",
+        "https://www.google.nl/search*",
+        "https://www.google.com.sg/search*",
+        "https://www.google.com.my/search*",
+        "https://www.bing.com/search*",
+        "https://www.bing.com/images/*",
+        "https://*.duckduckgo.com/*",
+        "https://search.brave.com/*",
+        "https://search.yahoo.com/search*",
+        "https://www.ecosia.org/*",
+        "https://www.startpage.com/*",
+        "https://kagi.com/search*"
       ],
-      "js": ["defaults.js", "content.js"],
-      "css": ["content.css"],
+      "js": [
+        "defaults.js",
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
       "run_at": "document_start"
     }
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
   ]
 }

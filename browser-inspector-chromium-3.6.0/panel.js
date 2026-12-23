@@ -275,11 +275,11 @@ function buildIssues(info, a) {
   else if (info.protocol === 'https:') good('No mixed content', 'No insecure files mixed into the secure page');
   const failed = S.reqs.filter(r => (r.status === 0 || r.status >= 400) && !/^(data|blob|chrome-extension):/.test(r.url));
   if (failed.length) add('bad', n(failed.length, ' request failed', ' requests failed'), 'Content or functionality depending on these resources may be missing.', 'Open Network and select the Issues filter.', failed.slice(0, 5).map(r => r.status + ': ' + nameOf(r.url)),
-    [n(failed.length, ' file failed to load', ' files failed to load'), 'Parts of the page may be missing or broken (images, styles or features).', 'Open Network, then choose the Problems filter to see which ones.']);
+    [n(failed.length, ' file failed to load', ' files failed to load'), 'Parts of the page may be missing or broken (images, styles or features).', 'Open Network activity, then choose the Problems filter to see which ones.']);
   else if (S.reqs.length) good('All requests succeeded', 'Every file loaded successfully');
   const errs = S.logs.filter(l => l.level === 'error');
   if (errs.length) add('bad', n(errs.length, ' console error', ' console errors'), 'Uncaught errors or logged failures in the page scripts.', 'Open Console for details and notes.', errs.slice(-3).map(l => l.msg.slice(0, 110)),
-    [n(errs.length, " error in the page's code", " errors in the page's code"), "Something in the page's scripts broke, so a feature may not work.", 'Open Console to see what happened, with explanations.']);
+    [n(errs.length, " error in the page's code", " errors in the page's code"), "Something in the page's scripts broke, so a feature may not work.", 'Open Errors & logs to see what happened, with explanations.']);
   else good('No console errors recorded', 'No code errors seen so far');
   const slow = S.reqs.filter(r => r.time > 1000);
   if (slow.length) add('warn', n(slow.length, ' request over 1 s', ' requests over 1 s'), 'Slow requests delay rendering and interaction.', 'Compress, cache, defer or load them lazily.', slow.slice(0, 4).map(r => fmtMs(r.time) + ': ' + nameOf(r.url)),
@@ -339,9 +339,12 @@ async function refreshHome() {
 /* ===== elements ===== */
 function treeRow(path, n) {
   const has = n.kids > 0, open = S.open.has(path);
+  const syntax = '<span class="tg">&lt;' + esc(n.tag) + '</span>' + (n.id ? ' <span class="an">id</span>=<span class="av">"' + esc(n.id) + '"</span>' : '') +
+    (n.cls ? ' <span class="an">class</span>=<span class="av">"' + esc(n.cls.slice(0, 48)) + '"</span>' : '') + '<span class="tg">&gt;</span>' + (n.text ? '<span class="txt">' + esc(n.text) + '</span>' : '');
+  const friendly = '<span class="fname">' + esc(friendlyTag(n.tag)) + '</span>' + (n.id ? '<span class="attr">#' + esc(n.id) + '</span>' : '') +
+    (n.cls ? '<span class="tagsmall">.' + esc(n.cls.split(/\s+/).slice(0, 2).join('.')) + '</span>' : '') + (n.text ? '<span class="txt">“' + esc(n.text) + '”</span>' : '');
   return '<div class="tree-node' + (S.selPath === path ? ' selected' : '') + '" data-path="' + path + '"><span class="tree-toggle" data-toggle="' + path + '">' + (has ? '<i class="chev' + (open ? ' open' : '') + '"></i>' : '') + '</span>' +
-    '<span class="tg">&lt;' + esc(n.tag) + '</span>' + (n.id ? ' <span class="an">id</span>=<span class="av">"' + esc(n.id) + '"</span>' : '') +
-    (n.cls ? ' <span class="an">class</span>=<span class="av">"' + esc(n.cls.slice(0, 48)) + '"</span>' : '') + '<span class="tg">&gt;</span>' + (n.text ? '<span class="txt">' + esc(n.text) + '</span>' : '') + '</div>';
+    '<span class="d">' + syntax + '</span><span class="s">' + friendly + '</span></div>';
 }
 
 function kidsHTML(path) {
@@ -387,7 +390,8 @@ function renderCard(d) {
     '<div class="d"><div class="el-sel mono"><span class="tg">&lt;' + esc(d.tag) + '</span>' + idPart + clsPart + '<span class="tg">&gt;</span></div><div class="el-path mono">' + esc(d.path) + '</div></div>' +
     '<div class="s el-friendly"><b>' + esc(friendlyTag(d.tag)) + '</b> <span class="muted">(' + esc(d.tag) + (d.id ? ', ' + esc(d.id) : '') + ')</span><div class="el-path">Where it is: ' + esc(d.path) + '</div></div>' +
     (d.text ? '<div class="el-text">“' + esc(d.text) + '”</div>' : '') +
-    '<div class="kv"><span>Size</span><b>' + d.w + ' × ' + d.h + ' px</b><span>' + SD('Text', 'Font') + '</span><b>' + esc(d.fontFamily) + ' ' + d.fontSize + 'px</b><span>' + SD('Layout', 'Display') + '</span><b>' + esc(d.display) + '</b></div>' +
+    '<div class="d kv"><span>Size</span><b>' + d.w + ' × ' + d.h + ' px</b><span>' + SD('Text', 'Font') + '</span><b>' + esc(d.fontFamily) + ' ' + d.fontSize + 'px</b><span>' + SD('Layout', 'Display') + '</span><b>' + esc(d.display) + '</b></div>' +
+    '<div class="s chips"><span class="chip static">Size <b>' + d.w + ' × ' + d.h + ' px</b></span><span class="chip static">Text <b>' + esc(d.fontFamily) + ' ' + d.fontSize + 'px</b></span><span class="chip static">Layout <b>' + esc(d.display) + '</b></span></div>' +
     '<div class="sub-h">' + SD('Space around it', 'Box model') + '</div>' +
     '<div class="bm">' + layer('bm-m', SD('outside space', 'margin'), d.m, layer('bm-b', 'border', d.b, layer('bm-p', SD('inside space', 'padding'), d.p, '<div class="bm-layer bm-c">' + d.w + ' × ' + d.h + '</div>'))) + '</div>' +
     '<div class="sub-h">' + SD('Change how it looks', 'Styles') + '</div>' +
@@ -460,8 +464,10 @@ function renderNet() {
   $('net-chips').innerHTML = NET_CHIPS.map(([k, l, dl]) => '<button class="chip' + (S.netFilter === k ? ' on' : '') + '" data-f="' + k + '">' + (dl ? SD(l, dl) : l) + '<b>' + count(k) + '</b></button>').join('');
   const rows = S.reqs.filter(r => (S.netFilter === 'all' || (S.netFilter === 'problems' ? isProblem(r) : r.group === S.netFilter)) && (!q || (r.url + ' ' + r.method + ' ' + statusInfo(r.status).t).toLowerCase().includes(q)));
   const total = S.reqs.reduce((s, r) => s + r.size, 0), slowest = S.reqs.reduce((m, r) => r.time > m.time ? r : m, {time: 0});
-  const st = (l, v, sub) => '<span class="stat"><small>' + l + '</small><b>' + v + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>';
-  $('net-stats').innerHTML = st('Requests', S.reqs.length) + st('Transferred', fmtBytes(total)) + st('Failed', S.reqs.filter(r => r.status === 0 || r.status >= 400).length) + st('Slowest', slowest.time ? fmtMs(slowest.time) : '—', slowest.time ? nameOf(slowest.url) : '');
+  const nFailed = S.reqs.filter(r => r.status === 0 || r.status >= 400).length;
+  const stats = [['Files loaded', 'Requests', S.reqs.length], ['Data downloaded', 'Transferred', fmtBytes(total)], ['Failed', 'Failed', nFailed], ['Slowest', 'Slowest', slowest.time ? fmtMs(slowest.time) : '—', slowest.time ? nameOf(slowest.url) : '']];
+  $('net-stats').innerHTML = '<div class="d statbar">' + stats.map(x => '<span class="stat"><small>' + x[1] + '</small><b>' + x[2] + '</b>' + (x[3] ? '<small>' + esc(x[3]) + '</small>' : '') + '</span>').join('') + '</div>' +
+    '<div class="s metrics">' + stats.map(x => '<article class="metric"><small>' + x[0] + '</small><strong>' + x[2] + '</strong>' + (x[3] ? '<span class="why">' + esc(x[3]) + '</span>' : '') + '</article>').join('') + '</div>';
   const nFail = S.reqs.filter(r => r.status === 0 || r.status >= 400).length;
   $('net-summary').textContent = S.reqs.length ? S.reqs.length + (S.reqs.length === 1 ? ' file' : ' files') + ' loaded (' + fmtBytes(total) + ' in total). ' + (nFail ? nFail + (nFail === 1 ? ' file' : ' files') + ' failed to load. ' : 'Everything loaded successfully. ') + (slowest.time > 1000 ? 'The slowest was ' + nameOf(slowest.url) + ' (' + fmtMs(slowest.time) + ').' : '') : '';
   if (!rows.length) { $('net-list').innerHTML = '<div class="empty">' + (S.reqs.length ? 'No requests match the filter.' : 'No requests recorded. Use Reload and record to capture from page start.') + '</div>'; return; }
@@ -666,6 +672,7 @@ $('safety-run').addEventListener('click', runSafety);
 
 
 /* ===== help chat ===== */
+const GO_LABEL_S = {home: 'Overview', pick: 'Page elements', downloads: 'Network activity', files: 'Source files', messages: 'Errors & logs', data: 'Storage & cookies', speed: 'Performance', safety: 'Security'};
 const GO_LABEL = {home: 'Overview', pick: 'Elements', downloads: 'Network', files: 'Sources', messages: 'Console', data: 'Storage', speed: 'Performance', safety: 'Security'};
 const SUGGESTIONS_S = ["How do I change a button's color?", 'Why is my page slow?', 'How do I find broken images?', 'What do the cookies mean?', 'What is the health score?'];
 const SUGGESTIONS = ["How do I edit an element's styles?", 'Why is a request failing?', 'How do I find slow requests?', 'What does the page score mean?', 'What are these cookies?'];
@@ -687,7 +694,7 @@ const FAQ = [
 function adaptCopy(t) {
   if (S.mode !== 'simple') return t;
   [['**Copy CSS**', '**Copy my changes**'], ['**Revert**', '**Undo changes**'], ['**Scroll into view**', '**Jump to it on the page**'], ['**Issues** filter', '**Problems** filter'], ['**Export CSV**', '**Save as spreadsheet**'],
-   ['Enable **Advanced** in the top bar', 'Switch to **Developer** mode (top bar)'], ['Turn on **Advanced** in the top bar', 'Switch to **Developer** mode in the top bar'], ['expand the **DOM tree**', 'choose **Page structure** to browse the page tree'], ['the **Img** filter', 'the **Images** filter']].forEach(([x, y]) => { t = t.split(x).join(y); });
+   ['Enable **Advanced** in the top bar', 'Switch to **Developer** mode (top bar)'], ['Turn on **Advanced** in the top bar', 'Switch to **Developer** mode in the top bar'], ['expand the **DOM tree**', 'choose **Page structure** to browse the page tree'], ['the **Img** filter', 'the **Images** filter'], ['**Elements**', '**Page elements**'], ['**Network**', '**Network activity**'], ['The **Sources** screen', 'The **Source files** screen'], ['**Console**', '**Errors & logs**'], ['**Storage**', '**Storage & cookies**']].forEach(([x, y]) => { t = t.split(x).join(y); });
   return t;
 }
 function faqAnswer(q) {
@@ -698,7 +705,7 @@ function faqAnswer(q) {
 }
 function renderMd(t) {
   let h = esc(t);
-  h = h.replace(/\[\[go:(\w+)\]\]/g, (m, v) => GO_LABEL[v] ? '<button class="go-btn" data-go="' + v + '">Go to ' + esc(GO_LABEL[v]) + '</button>' : '');
+  h = h.replace(/\[\[go:(\w+)\]\]/g, (m, v) => GO_LABEL[v] ? '<button class="go-btn" data-go="' + v + '">Go to ' + esc(T(GO_LABEL_S[v], GO_LABEL[v])) + '</button>' : '');
   h = h.replace(/\[\[pick\]\]/g, '<button class="go-btn" data-do="pick">Select element</button>').replace(/\[\[reload\]\]/g, '<button class="go-btn" data-do="reload">Reload and record</button>');
   h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>');
   let out = '', list = null;
@@ -828,7 +835,7 @@ async function sendChat(text) {
   try {
     let answer, via = '';
     if (S.apiKey) {
-      const sys = SYSTEM_BASE + (S.mode === 'simple' ? '\n\nThe user is not technical. Use plain, friendly words, avoid jargon (explain any technical term in a few words), and use the Simple-mode button names: Undo changes (Revert), Copy my changes (Copy CSS), Problems (the Issues filter), Save as spreadsheet (Export CSV), Check again (Run again), Page structure (the DOM tree).' : '\n\nThe user is a developer; technical terms are fine.') + ($('chat-ctx').checked ? '\n\n<page_context>\n' + chatContext() + '\n</page_context>' : '');
+      const sys = SYSTEM_BASE + (S.mode === 'simple' ? '\n\nThe user is not technical. Use plain, friendly words, avoid jargon (explain any technical term in a few words), and use the Simple-mode screen names (Overview, Page elements = Elements, Network activity = Network, Source files = Sources, Errors & logs = Console, Storage & cookies = Storage, Performance, Security, Assistant) and button names: Undo changes (Revert), Copy my changes (Copy CSS), Problems (the Issues filter), Save as spreadsheet (Export CSV), Check again (Run again), Page structure (the DOM tree).' : '\n\nThe user is a developer; technical terms are fine.') + ($('chat-ctx').checked ? '\n\n<page_context>\n' + chatContext() + '\n</page_context>' : '');
       const hist = S.chat.slice(-19); while (hist.length && hist[0].role !== 'user') hist.shift();
       const r = await askWithFallback(sys, hist, {
         onText: t => { status.stop(); bot.classList.remove('thinking'); bot.innerHTML = renderMd(t); scroll(); },

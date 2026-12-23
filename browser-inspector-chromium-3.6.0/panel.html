@@ -6,7 +6,7 @@
 <title>Browser Inspector</title>
 <link rel="stylesheet" href="panel.css">
 </head>
-<body>
+<body class="simple">
 <header class="topbar">
   <div class="brand"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg><div><b>Browser Inspector</b><small>DevTools panel</small></div></div>
   <div class="target"><span class="live-dot"></span><span id="target-url">Waiting for page…</span></div>
@@ -17,12 +17,12 @@
   <aside class="sidebar">
     <div class="nav-group">Inspect</div>
     <button class="nav active" data-view="home"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span class="nt"><b>Overview</b><small class="cap">Is this page healthy?</small></span></button>
-    <button class="nav" data-view="pick"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span class="nt"><b>Elements</b><small class="cap">Click and restyle parts</small></span></button>
-    <button class="nav" data-view="downloads"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg><span class="nt"><b>Network</b><small class="cap">Files the page loads</small></span> <em id="network-badge" class="badge-n">0</em></button>
-    <button class="nav" data-view="files"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5"/></svg><span class="nt"><b>Sources</b><small class="cap">The page's code and files</small></span></button>
-    <button class="nav" data-view="messages"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="nt"><b>Console</b><small class="cap">Errors and messages</small></span> <em id="log-badge" class="badge-n hidden">0</em></button>
+    <button class="nav" data-view="pick"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span class="nt"><b><span class="s">Page elements</span><span class="d">Elements</span></b><small class="cap">Click and restyle parts</small></span></button>
+    <button class="nav" data-view="downloads"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg><span class="nt"><b><span class="s">Network activity</span><span class="d">Network</span></b><small class="cap">Files the page loads</small></span> <em id="network-badge" class="badge-n">0</em></button>
+    <button class="nav" data-view="files"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5"/></svg><span class="nt"><b><span class="s">Source files</span><span class="d">Sources</span></b><small class="cap">The page's code and files</small></span></button>
+    <button class="nav" data-view="messages"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span class="nt"><b><span class="s">Errors &amp; logs</span><span class="d">Console</span></b><small class="cap">Errors and messages</small></span> <em id="log-badge" class="badge-n hidden">0</em></button>
     <div class="nav-group">Application</div>
-    <button class="nav" data-view="data"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span class="nt"><b>Storage</b><small class="cap">Saved data and cookies</small></span></button>
+    <button class="nav" data-view="data"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span class="nt"><b><span class="s">Storage &amp; cookies</span><span class="d">Storage</span></b><small class="cap">Saved data and cookies</small></span></button>
     <div class="nav-group">Diagnostics</div>
     <button class="nav" data-view="speed"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg><span class="nt"><b>Performance</b><small class="cap">How fast it loads</small></span></button>
     <button class="nav" data-view="safety"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span class="nt"><b>Security</b><small class="cap">Safety checks</small></span></button>
@@ -56,20 +56,20 @@
 
     <!-- ELEMENTS -->
     <section class="view" id="view-pick">
-      <div class="page-heading"><div><h1>Elements</h1><p><span class="s">Click something on the page to see what it is, then change how it looks. Changes are only a preview and disappear when you reload the page.</span><span class="d">Select an element on the page to inspect its box model and computed styles, and edit styles live. Edits are not persisted and are cleared on reload.</span></p></div>
+      <div class="page-heading"><div><h1><span class="s">Page elements</span><span class="d">Elements</span></h1><p><span class="s">Click something on the page to see what it is, then change how it looks. Changes are only a preview and disappear when you reload the page.</span><span class="d">Select an element on the page to inspect its box model and computed styles, and edit styles live. Edits are not persisted and are cleared on reload.</span></p></div>
         <div class="button-group"><button class="btn s" id="tree-toggle">Page structure</button><button class="btn primary" id="pick-btn">Select element</button></div></div>
       <div class="split">
-        <div class="panel tree-panel"><h2 class="panel-h">DOM tree</h2><p class="muted small">Expand nodes to browse. Selecting an element in the browser's own element inspector also syncs here.</p><div id="dom-tree" class="tree"><div class="empty">Loading…</div></div></div>
+        <div class="panel tree-panel"><h2 class="panel-h"><span class="s">Page structure</span><span class="d">DOM tree</span></h2><p class="muted small">Expand nodes to browse. Selecting an element in the browser's own element inspector also syncs here.</p><div id="dom-tree" class="tree"><div class="empty">Loading…</div></div></div>
         <div class="panel detail-panel" id="element-card"><div class="empty">No element selected.<br>Use <b>Select element</b>, then click an element on the page.</div></div>
       </div>
     </section>
 
     <!-- NETWORK -->
     <section class="view" id="view-downloads">
-      <div class="page-heading"><div><h1>Network</h1><p><span class="s">Every file this page asked the internet for: pages, pictures, scripts and data.</span><span class="d">Requests made by the inspected page.</span></p></div>
+      <div class="page-heading"><div><h1><span class="s">Network activity</span><span class="d">Network</span></h1><p><span class="s">Every file this page asked the internet for: pages, pictures, scripts and data.</span><span class="d">Requests made by the inspected page.</span></p></div>
         <div class="button-group"><button class="btn" id="reload-capture" title="Reload the page and record from the start">Reload and record</button><button class="btn" id="export-network"><span class="s">Save as spreadsheet</span><span class="d">Export CSV</span></button><button class="btn" id="clear-network">Clear</button></div></div>
       <p id="net-summary" class="summary"></p>
-      <div id="net-stats" class="statbar"></div>
+      <div id="net-stats"></div>
       <div class="tool-row"><div id="net-chips" class="chips"></div><input id="net-search" class="search" placeholder="Filter by name, host or status"></div>
       <div class="panel list-panel" id="net-list"><div class="empty">No requests recorded. Reload the page to record from the start.</div></div>
       <div class="panel" id="req-detail"><div class="empty">Select a request to see details.</div></div>
@@ -77,14 +77,14 @@
 
     <!-- SOURCES -->
     <section class="view" id="view-files">
-      <div class="page-heading"><div><h1>Sources</h1><p><span class="s">Every file that makes up this page. Click one to open it in the browser's developer view.</span><span class="d">Resources loaded by the page. Select a file to open it in the browser's Sources panel (Firefox opens a new tab).</span></p></div><button class="btn primary" id="refresh-files">Refresh</button></div>
+      <div class="page-heading"><div><h1><span class="s">Source files</span><span class="d">Sources</span></h1><p><span class="s">Every file that makes up this page. Click one to open it in the browser's developer view.</span><span class="d">Resources loaded by the page. Select a file to open it in the browser's Sources panel (Firefox opens a new tab).</span></p></div><button class="btn primary" id="refresh-files">Refresh</button></div>
       <div class="tool-row"><input id="file-search" class="search" placeholder="Filter files"><span class="muted" id="file-count">—</span></div>
       <div class="panel list-panel" id="file-list"><div class="empty">Loading…</div></div>
     </section>
 
     <!-- CONSOLE -->
     <section class="view" id="view-messages">
-      <div class="page-heading"><div><h1>Console</h1><p><span class="s">Errors and warnings from the page's code. Red items are errors that may stop something from working. Each one comes with a short explanation.</span><span class="d">Errors, warnings and logs from the page, with short notes on common errors.</span></p></div>
+      <div class="page-heading"><div><h1><span class="s">Errors &amp; logs</span><span class="d">Console</span></h1><p><span class="s">Errors and warnings from the page's code. Red items are errors that may stop something from working. Each one comes with a short explanation.</span><span class="d">Errors, warnings and logs from the page, with short notes on common errors.</span></p></div>
         <div class="button-group"><button class="btn" id="reload-capture-2" title="Reload the page and record from the start">Reload and record</button><button class="btn" id="clear-logs">Clear</button></div></div>
       <div class="tool-row"><div id="log-chips" class="chips"></div></div>
       <div class="panel list-panel" id="log-list"><div class="empty">No console messages.</div></div>
@@ -96,7 +96,7 @@
 
     <!-- STORAGE -->
     <section class="view" id="view-data">
-      <div class="page-heading"><div><h1>Storage</h1><p><span class="s">Information this website saved in your browser, such as settings, logins and tracking cookies.</span><span class="d">Local storage, session storage and cookies for this origin.</span></p></div><button class="btn primary" id="data-refresh">Refresh</button></div>
+      <div class="page-heading"><div><h1><span class="s">Storage &amp; cookies</span><span class="d">Storage</span></h1><p><span class="s">Information this website saved in your browser, such as settings, logins and tracking cookies.</span><span class="d">Local storage, session storage and cookies for this origin.</span></p></div><button class="btn primary" id="data-refresh">Refresh</button></div>
       <div class="tool-row"><div id="data-tabs" class="chips"></div><button class="btn danger" id="data-clear">Clear all</button></div>
       <div class="panel list-panel" id="data-list"><div class="empty">Loading…</div></div>
     </section>

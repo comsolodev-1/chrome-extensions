@@ -1,10 +1,79 @@
 'use strict';
+/* ===== full-tab bridge: a normal tab has no DevTools APIs, so it asks the open DevTools panel to run them ===== */
+function makeRemoteDt() {
+  const L = {req: [], nav: [], sel: []}, pending = {}; let port = null, nextId = 1, theme = 'dark', retry = null;
+  const banner = msg => { const b = document.getElementById('conn-banner'); if (b) { b.textContent = msg || ''; b.classList.toggle('hidden', !msg); } };
+  const call = (t, extra) => new Promise(res => { if (!port) return res({failed: true}); const id = nextId++; pending[id] = res; try { port.postMessage(Object.assign({t, id}, extra || {})); } catch (e) { delete pending[id]; res({failed: true}); } });
+  const wrap = (e, key) => { e.getContent = cb => call('content', {key}).then(m => cb(m.body, m.enc)); return e; };
+  function connect() {
+    clearTimeout(retry);
+    try { port = chrome.runtime.connect({name: 'ci-tab:' + TAB_ID}); } catch (e) { port = null; }
+    if (!port) { retry = setTimeout(connect, 2500); return; }
+    port.onMessage.addListener(m => {
+      if (m.t === 'res') { const f = pending[m.id]; if (f) { delete pending[m.id]; f(m); } }
+      else if (m.t === 'hello') { theme = m.theme; document.documentElement.dataset.theme = theme; banner(''); if (typeof onBridgeUp === 'function') onBridgeUp(); }
+      else if (m.t === 'req') L.req.forEach(f => f(wrap(m.entry, m.key)));
+      else if (m.t === 'nav') L.nav.forEach(f => f(m.url));
+      else if (m.t === 'sel') L.sel.forEach(f => f());
+    });
+    port.onDisconnect.addListener(() => {
+      void chrome.runtime.lastError; port = null;
+      Object.keys(pending).forEach(k => { const f = pending[k]; delete pending[k]; f({failed: true}); });
+      banner('Not connected to DevTools. Open DevTools (F12) on the page you want to inspect, open the Inspector tab, and keep it open. This tab reconnects automatically.');
+      retry = setTimeout(connect, 2500);
+    });
+  }
+  connect();
+  return {
+    inspectedWindow: {tabId: TAB_ID,
+      eval: (expr, cb) => call('eval', {expr}).then(m => m.failed ? cb(undefined, {isError: true, description: 'Not connected to DevTools'}) : cb(m.undef ? undefined : m.result, m.error || undefined)),
+      reload: opts => { call('reload', {opts}); },
+      getResources: cb => call('resources').then(m => cb(m.urls ? m.urls.map(u => ({url: u})) : []))},
+    network: {getHAR: cb => call('har').then(m => cb({entries: m.failed ? [] : (m.entries || []).map((e, i) => wrap(e, m.keys[i]))})),
+      onRequestFinished: {addListener: f => L.req.push(f)}, onNavigated: {addListener: f => L.nav.push(f)}},
+    panels: {get themeName() { return theme; }, elements: {onSelectionChanged: {addListener: f => L.sel.push(f)}}, openResource: (u, line) => { call('openResource', {url: u, line}); }}
+  };
+}
+/* The DevTools panel answers requests from its full-tab twin. */
+function startHost() {
+  const tabId = dt.inspectedWindow.tabId, ports = new Set(), objs = new Map();
+  const key = e => e.startedDateTime + '|' + e.request.url + '|' + e.time;
+  const clean = e => { try { const c = JSON.parse(JSON.stringify(e)); if (c.response && c.response.content) delete c.response.content.text; return c; } catch (x) { return null; } };
+  const send = m => ports.forEach(p => { try { p.postMessage(m); } catch (x) {} });
+  const remember = (k, e) => { objs.set(k, e); if (objs.size > 2000) objs.delete(objs.keys().next().value); };
+  chrome.runtime.onConnect.addListener(port => {
+    if (port.name !== 'ci-tab:' + tabId) return;
+    ports.add(port); port.onDisconnect.addListener(() => { void chrome.runtime.lastError; ports.delete(port); });
+    port.postMessage({t: 'hello', theme: dt.panels.themeName === 'dark' ? 'dark' : 'light'});
+    port.onMessage.addListener(m => {
+      const reply = x => { try { port.postMessage(Object.assign({t: 'res', id: m.id}, x)); } catch (e) {} };
+      if (m.t === 'eval') dt.inspectedWindow.eval(m.expr, (result, error) => reply({result: result === undefined ? null : result, undef: result === undefined, error: error || null}));
+      else if (m.t === 'har') dt.network.getHAR(har => { const keys = [], entries = []; ((har && har.entries) || []).forEach(e => { const c = clean(e); if (c) { const k = key(e); remember(k, e); keys.push(k); entries.push(c); } }); reply({entries, keys}); });
+      else if (m.t === 'resources') { try { dt.inspectedWindow.getResources(rs => reply({urls: (rs || []).map(r => r.url)})); } catch (e) { reply({urls: null}); } }
+      else if (m.t === 'reload') { try { dt.inspectedWindow.reload(m.opts); } catch (e) {} reply({}); }
+      else if (m.t === 'content') { const e = objs.get(m.key); if (e && typeof e.getContent === 'function') e.getContent((body, enc) => reply({body, enc})); else reply({body: null}); }
+      else if (m.t === 'openResource') { try { if (typeof dt.panels.openResource === 'function') dt.panels.openResource(m.url, m.line || 0); } catch (e) {} reply({}); }
+    });
+  });
+  dt.network.onRequestFinished.addListener(r => { const c = clean(r); if (c) { const k = key(r); remember(k, r); send({t: 'req', entry: c, key: k}); } });
+  dt.network.onNavigated.addListener(url => { objs.clear(); send({t: 'nav', url}); });
+  try { dt.panels.elements.onSelectionChanged.addListener(() => send({t: 'sel'})); } catch (e) {}
+}
+function focusTab(id) { try { chrome.tabs.update(id, {active: true}); } catch (e) {} }
+function onBridgeUp() {
+  S.reqs = []; S.seen.clear();
+  dt.network.getHAR(har => { ((har && har.entries) || []).forEach(addReq); $('network-badge').textContent = S.reqs.length; if (S.view === 'downloads') renderNet(); });
+  pollLogs(); (loaders[S.view] || (() => {}))();
+}
 /* ===== helpers ===== */
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const dt = chrome.devtools;
-const SD = (simple, dev) => '<span class="s">' + simple + '</span><span class="d">' + dev + '</span>'; // both arguments must already be HTML-safe
-const T = (simple, dev) => S.mode === 'simple' ? simple : dev;
+const IS_TAB = !(chrome.devtools && chrome.devtools.inspectedWindow);
+const TAB_ID = IS_TAB ? Number(new URLSearchParams(location.search).get('tab')) : null;
+const dt = IS_TAB ? makeRemoteDt() : chrome.devtools;
+if (IS_TAB) document.body.classList.add('tabmode');
+const SD = simple => simple; // plain wording only
+const T = simple => simple;
 const BROWSER = (() => { const ua = navigator.userAgent; if (/Firefox\//.test(ua)) return 'Firefox'; if (/Edg\//.test(ua)) return 'Edge'; if (/OPR\//.test(ua)) return 'Opera'; if (/Vivaldi/.test(ua)) return 'Vivaldi';
   if (navigator.brave) return 'Brave'; if (/Chrome\//.test(ua)) return 'Chrome'; if (/Safari\//.test(ua)) return 'Safari'; return 'Browser'; })();
 const S = {mode:'simple',view:'home',reqs:[],seen:new Set(),rid:0,logs:[],sid:'',seq:0,netFilter:'all',logFilter:'all',dataTab:'local',
@@ -249,17 +318,11 @@ function setView(n) {
 document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
 $('refresh-all').addEventListener('click', () => loaders[S.view]());
 function applyMode() {
-  const simple = S.mode === 'simple';
-  document.body.classList.toggle('simple', simple); document.body.classList.toggle('show-adv', !simple);
-  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
-  $('net-search').placeholder = T('Search files by name', 'Filter by name, host or status'); $('file-search').placeholder = T('Search files by name', 'Filter files');
-  $('chat-input').placeholder = T('Ask a question, for example: why is this image not showing?', 'Ask a question, for example: why is this request failing?');
+  $('net-search').placeholder = 'Search files by name'; $('file-search').placeholder = 'Search files by name';
+  $('chat-input').placeholder = 'Ask a question, for example: why is this image not showing?';
 }
-document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.mode; applyMode(); try { chrome.storage.local.set({ei_mode: S.mode}); } catch (e) {} }));
 document.querySelectorAll('.qcard').forEach(b => b.addEventListener('click', () => { if (b.dataset.filter) S.netFilter = b.dataset.filter; setView(b.dataset.go); if (b.dataset.pick) setTimeout(() => $('pick-btn').click(), 250); }));
-$('tree-toggle').addEventListener('click', e => { document.body.classList.toggle('show-tree'); e.currentTarget.classList.toggle('active'); });
 applyMode();
-try { chrome.storage.local.get('ei_mode', r => { if (r && r.ei_mode && r.ei_mode !== S.mode) { S.mode = r.ei_mode; applyMode(); } }); } catch (e) {}
 try { document.documentElement.dataset.theme = dt.panels.themeName === 'dark' ? 'dark' : 'light'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
 
 /* ===== home: page health ===== */
@@ -339,12 +402,9 @@ async function refreshHome() {
 /* ===== elements ===== */
 function treeRow(path, n) {
   const has = n.kids > 0, open = S.open.has(path);
-  const syntax = '<span class="tg">&lt;' + esc(n.tag) + '</span>' + (n.id ? ' <span class="an">id</span>=<span class="av">"' + esc(n.id) + '"</span>' : '') +
-    (n.cls ? ' <span class="an">class</span>=<span class="av">"' + esc(n.cls.slice(0, 48)) + '"</span>' : '') + '<span class="tg">&gt;</span>' + (n.text ? '<span class="txt">' + esc(n.text) + '</span>' : '');
   const friendly = '<span class="fname">' + esc(friendlyTag(n.tag)) + '</span>' + (n.id ? '<span class="attr">#' + esc(n.id) + '</span>' : '') +
     (n.cls ? '<span class="tagsmall">.' + esc(n.cls.split(/\s+/).slice(0, 2).join('.')) + '</span>' : '') + (n.text ? '<span class="txt">“' + esc(n.text) + '”</span>' : '');
-  return '<div class="tree-node' + (S.selPath === path ? ' selected' : '') + '" data-path="' + path + '"><span class="tree-toggle" data-toggle="' + path + '">' + (has ? '<i class="chev' + (open ? ' open' : '') + '"></i>' : '') + '</span>' +
-    '<span class="d">' + syntax + '</span><span class="s">' + friendly + '</span></div>';
+  return '<div class="tree-node' + (S.selPath === path ? ' selected' : '') + '" data-path="' + path + '"><span class="tree-toggle" data-toggle="' + path + '">' + (has ? '<i class="chev' + (open ? ' open' : '') + '"></i>' : '') + '</span>' + friendly + '</div>';
 }
 
 function kidsHTML(path) {
@@ -387,11 +447,9 @@ function renderCard(d) {
   const idPart = d.id ? ' <span class="an">id</span>=<span class="av">"' + esc(d.id) + '"</span>' : '';
   const clsPart = d.cls ? ' <span class="an">class</span>=<span class="av">"' + esc(d.cls.slice(0, 80)) + '"</span>' : '';
   $('element-card').innerHTML =
-    '<div class="d"><div class="el-sel mono"><span class="tg">&lt;' + esc(d.tag) + '</span>' + idPart + clsPart + '<span class="tg">&gt;</span></div><div class="el-path mono">' + esc(d.path) + '</div></div>' +
-    '<div class="s el-friendly"><b>' + esc(friendlyTag(d.tag)) + '</b> <span class="muted">(' + esc(d.tag) + (d.id ? ', ' + esc(d.id) : '') + ')</span><div class="el-path">Where it is: ' + esc(d.path) + '</div></div>' +
+    '<div class="el-friendly"><b>' + esc(friendlyTag(d.tag)) + '</b> <span class="muted">(' + esc(d.tag) + (d.id ? ', ' + esc(d.id) : '') + ')</span><div class="el-path">Where it is: ' + esc(d.path) + '</div></div>' +
     (d.text ? '<div class="el-text">“' + esc(d.text) + '”</div>' : '') +
-    '<div class="d kv"><span>Size</span><b>' + d.w + ' × ' + d.h + ' px</b><span>' + SD('Text', 'Font') + '</span><b>' + esc(d.fontFamily) + ' ' + d.fontSize + 'px</b><span>' + SD('Layout', 'Display') + '</span><b>' + esc(d.display) + '</b></div>' +
-    '<div class="s chips"><span class="chip static">Size <b>' + d.w + ' × ' + d.h + ' px</b></span><span class="chip static">Text <b>' + esc(d.fontFamily) + ' ' + d.fontSize + 'px</b></span><span class="chip static">Layout <b>' + esc(d.display) + '</b></span></div>' +
+    '<div class="chips"><span class="chip static">Size <b>' + d.w + ' × ' + d.h + ' px</b></span><span class="chip static">Text <b>' + esc(d.fontFamily) + ' ' + d.fontSize + 'px</b></span><span class="chip static">Layout <b>' + esc(d.display) + '</b></span></div>' +
     '<div class="sub-h">' + SD('Space around it', 'Box model') + '</div>' +
     '<div class="bm">' + layer('bm-m', SD('outside space', 'margin'), d.m, layer('bm-b', 'border', d.b, layer('bm-p', SD('inside space', 'padding'), d.p, '<div class="bm-layer bm-c">' + d.w + ' × ' + d.h + '</div>'))) + '</div>' +
     '<div class="sub-h">' + SD('Change how it looks', 'Styles') + '</div>' +
@@ -403,7 +461,7 @@ function renderCard(d) {
     ctl('Opacity', '<input type="range" min="0" max="100" value="' + Math.round(d.opacity * 100) + '" data-prop="opacity" data-scale="0.01">', Math.round(d.opacity * 100) + '%') +
     ctl(SD('Show on page', 'Visible'), '<input type="checkbox" data-hide ' + (d.hidden ? '' : 'checked') + '>') +
     '<div class="ctl-actions"><button class="btn" data-act="scroll">' + SD('Jump to it on the page', 'Scroll into view') + '</button><button class="btn" data-act="copycss" title="Copies your changes as CSS code, which a developer can add to the website">' + SD('Copy my changes', 'Copy CSS') + '</button><button class="btn" data-act="reset">' + SD('Undo changes', 'Revert') + '</button></div>' +
-    '<p class="note s">These changes are a preview only. They disappear when you reload the page.</p>' +
+    '<p class="note">These changes are a preview only. They disappear when you reload the page.</p>' +
     '<div class="adv"><div class="sub-h">Attributes</div><div class="rows">' + attrRows + '<div class="row"><span class="key">position</span><span class="value">' + esc(d.position) + '</span></div><div class="row"><span class="key">left, top</span><span class="value">' + d.x + ', ' + d.y + '</span></div>' +
     (d.src ? '<div class="row"><span class="key">address</span><span class="value">' + esc(d.src) + '</span></div>' : '') + '</div></div>';
 }
@@ -428,11 +486,12 @@ let pickTimer = null;
 $('pick-btn').addEventListener('click', async () => {
   const btn = $('pick-btn'); clearInterval(pickTimer);
   const ok = await run(pg_startPick); if (bad(ok)) { btn.textContent = 'Selection unavailable on this page'; return; }
+  if (IS_TAB) focusTab(TAB_ID);
   btn.classList.add('active'); btn.textContent = T('Now click something on the page… (Esc to cancel)', 'Click an element on the page (Esc to cancel)');
   pickTimer = setInterval(async () => {
     const st = await run(pg_pickState);
     if (bad(st) || !st.picking) {
-      clearInterval(pickTimer); btn.classList.remove('active'); btn.textContent = 'Select element';
+      clearInterval(pickTimer); btn.classList.remove('active'); btn.textContent = 'Select element'; if (IS_TAB && S.selfTab) focusTab(S.selfTab);
       if (!bad(st) && st.at > S.lastPickAt) { S.lastPickAt = st.at; S.changes = {}; await showSel(true); }
     }
   }, 300);
@@ -466,8 +525,7 @@ function renderNet() {
   const total = S.reqs.reduce((s, r) => s + r.size, 0), slowest = S.reqs.reduce((m, r) => r.time > m.time ? r : m, {time: 0});
   const nFailed = S.reqs.filter(r => r.status === 0 || r.status >= 400).length;
   const stats = [['Files loaded', 'Requests', S.reqs.length], ['Data downloaded', 'Transferred', fmtBytes(total)], ['Failed', 'Failed', nFailed], ['Slowest', 'Slowest', slowest.time ? fmtMs(slowest.time) : '—', slowest.time ? nameOf(slowest.url) : '']];
-  $('net-stats').innerHTML = '<div class="d statbar">' + stats.map(x => '<span class="stat"><small>' + x[1] + '</small><b>' + x[2] + '</b>' + (x[3] ? '<small>' + esc(x[3]) + '</small>' : '') + '</span>').join('') + '</div>' +
-    '<div class="s metrics">' + stats.map(x => '<article class="metric"><small>' + x[0] + '</small><strong>' + x[2] + '</strong>' + (x[3] ? '<span class="why">' + esc(x[3]) + '</span>' : '') + '</article>').join('') + '</div>';
+  $('net-stats').innerHTML = '<div class="metrics">' + stats.map(x => '<article class="metric"><small>' + x[0] + '</small><strong>' + x[2] + '</strong>' + (x[3] ? '<span class="why">' + esc(x[3]) + '</span>' : '') + '</article>').join('') + '</div>';
   const nFail = S.reqs.filter(r => r.status === 0 || r.status >= 400).length;
   $('net-summary').textContent = S.reqs.length ? S.reqs.length + (S.reqs.length === 1 ? ' file' : ' files') + ' loaded (' + fmtBytes(total) + ' in total). ' + (nFail ? nFail + (nFail === 1 ? ' file' : ' files') + ' failed to load. ' : 'Everything loaded successfully. ') + (slowest.time > 1000 ? 'The slowest was ' + nameOf(slowest.url) + ' (' + fmtMs(slowest.time) + ').' : '') : '';
   if (!rows.length) { $('net-list').innerHTML = '<div class="empty">' + (S.reqs.length ? 'No requests match the filter.' : 'No requests recorded. Use Reload and record to capture from page start.') + '</div>'; return; }
@@ -563,7 +621,7 @@ $('file-search').addEventListener('input', () => debounce('fs', renderFiles, 150
 $('refresh-files').addEventListener('click', loadFiles);
 $('file-list').addEventListener('click', e => {
   const r = e.target.closest('[data-url]'); if (!r) return; const u = r.dataset.url; let opened = false;
-  try { if (BROWSER !== 'Firefox' && dt.panels && typeof dt.panels.openResource === 'function') { dt.panels.openResource(u, 0); opened = true; } } catch (x) {}
+  try { if (!IS_TAB && BROWSER !== 'Firefox' && dt.panels && typeof dt.panels.openResource === 'function') { dt.panels.openResource(u, 0); opened = true; } } catch (x) {}
   if (!opened) window.open(u, '_blank');
 });
 
@@ -682,19 +740,17 @@ const FAQ = [
   {k: ['find', 'pick', 'select', 'click', 'element', 'inspect', 'dom', 'tree', 'what is this'], a: "To inspect an element:\n1. Open **Elements** and choose **Select element**.\n2. Click the element on the page. Its box model, font and display values are shown.\n\nYou can also expand the **DOM tree**, or select a node in the browser's own element inspector and it syncs here. [[pick]]"},
   {k: ['error', 'console', 'red', 'bug', 'not working', "doesn't work", 'broken feature', 'message', 'exception', 'log'], a: "Errors and logs from the page's scripts are listed in **Console**. Common errors include a short note on the likely cause.\n\nTo include output from page load, use **Reload and record**. [[go:messages]]"},
   {k: ['slow', 'speed', 'fast', 'performance', 'lag', 'loading time', 'heavy', 'ttfb', 'lcp', 'timing'], a: "**Performance** rates load timings (TTFB, First and Largest Contentful Paint, Load) and lists the slowest and largest requests.\n\nThe most common gains come from compressing large images and removing unused scripts. [[go:speed]]"},
-  {k: ['cookie', 'storage', 'login', 'saved', 'tracking', 'local', 'session'], a: "**Storage** lists local storage, session storage and cookies for the current origin. Select a tab at the top and use the remove button on a row to delete an entry. Enable **Advanced** in the top bar to see cookie values. [[go:data]]"},
+  {k: ['cookie', 'storage', 'login', 'saved', 'tracking', 'local', 'session'], a: "**Storage** lists local storage, session storage and cookies for the current origin. Select a tab at the top and use the remove button on a row to delete an entry. [[go:data]]"},
   {k: ['safe', 'secure', 'https', 'security', 'hack', 'privacy', 'csp', 'hsts'], a: "**Security** checks HTTPS, mixed content, response security headers, cookie flags and third-party hosts. It is an overview, not an audit. [[go:safety]]"},
   {k: ['undo', 'revert', 'reset', 'permanent', 'save changes', 'keep', 'persist'], a: "Style edits are temporary. **Revert** on the element panel removes them, and reloading the page also clears them. To keep them, choose **Copy CSS** and add the rules to your stylesheet."},
   {k: ['export', 'csv', 'spreadsheet', 'save list'], a: "In **Network**, choose **Export CSV** to download every recorded request (status, method, URL, type, size, time). [[go:downloads]]"},
-  {k: ['header', 'advanced', 'raw', 'developer', 'verbose'], a: "Turn on **Advanced** in the top bar to show request and response headers, element attributes and cookie values."},
   {k: ['image', 'picture', 'large', 'compress', 'photo'], a: "Oversized images are listed under **Findings** on **Overview**. In **Network**, the **Img** filter shows each image with its transfer size. [[go:home]] [[go:downloads]]"},
   {k: ['score', 'health', 'mean', 'rating'], a: "The page score on **Overview** starts at 100 and decreases per finding: larger deductions for errors (failed requests, script errors), smaller ones for warnings and info (such as a missing meta description). Resolve findings from the top of the list first. [[go:home]]"},
   {k: ['breakpoint', 'debug', 'lighthouse', 'memory', 'sources', 'profil', 'source code'], a: "Step debugging, Lighthouse reports and memory profiling are not part of this panel. Use the browser's own debugger, Lighthouse (Chromium browsers) and memory panels. The **Sources** screen here can open any resource directly in the browser's Sources panel (Firefox: a new tab). [[go:files]]"},
   {k: ['startup', 'before', 'missed', 'reload', 'capture', 'record', 'nothing'], a: "If a list is empty, use **Reload and record** (Network or Console). It reloads the page while recording so nothing from the start of the load is missed. [[reload]]"}];
 function adaptCopy(t) {
-  if (S.mode !== 'simple') return t;
   [['**Copy CSS**', '**Copy my changes**'], ['**Revert**', '**Undo changes**'], ['**Scroll into view**', '**Jump to it on the page**'], ['**Issues** filter', '**Problems** filter'], ['**Export CSV**', '**Save as spreadsheet**'],
-   ['Enable **Advanced** in the top bar', 'Switch to **Developer** mode (top bar)'], ['Turn on **Advanced** in the top bar', 'Switch to **Developer** mode in the top bar'], ['expand the **DOM tree**', 'choose **Page structure** to browse the page tree'], ['the **Img** filter', 'the **Images** filter'], ['**Elements**', '**Page elements**'], ['**Network**', '**Network activity**'], ['The **Sources** screen', 'The **Source files** screen'], ['**Console**', '**Errors & logs**'], ['**Storage**', '**Storage & cookies**']].forEach(([x, y]) => { t = t.split(x).join(y); });
+   ['expand the **DOM tree**', 'choose **Page structure** to browse the page tree'], ['the **Img** filter', 'the **Images** filter'], ['**Elements**', '**Page elements**'], ['**Network**', '**Network activity**'], ['The **Sources** screen', 'The **Source files** screen'], ['**Console**', '**Errors & logs**'], ['**Storage**', '**Storage & cookies**']].forEach(([x, y]) => { t = t.split(x).join(y); });
   return t;
 }
 function faqAnswer(q) {
@@ -718,7 +774,7 @@ function renderMd(t) {
 }
 function chatContext() {
   const cut = (s, n) => String(s).replace(/\s+/g, ' ').slice(0, n || 160);
-  const L = ['Browser: ' + BROWSER, 'Display mode: ' + S.mode, 'Current screen: ' + (GO_LABEL[S.view] || 'Assistant'), 'Page: ' + cut(S.pageUrl, 200) + (S.pageTitle ? ' (title: ' + cut(S.pageTitle, 80) + ')' : '')];
+  const L = ['Browser: ' + BROWSER, 'Current screen: ' + (GO_LABEL[S.view] || 'Assistant'), 'Page: ' + cut(S.pageUrl, 200) + (S.pageTitle ? ' (title: ' + cut(S.pageTitle, 80) + ')' : '')];
   if (S.health != null) L.push('Health score: ' + S.health + '/100');
   (S.lastIssues || []).slice(0, 8).forEach(i => L.push('Issue (' + i.sev + '): ' + cut(i.title)));
   const failed = S.reqs.filter(r => r.status === 0 || r.status >= 400).slice(0, 5); failed.forEach(r => L.push('Failed file: ' + r.status + ' ' + cut(r.url, 140)));
@@ -738,7 +794,6 @@ Screens (sidebar) and what they do:
 - Storage: local storage, session storage and cookies, with delete and Clear all.
 - Performance: TTFB, First and Largest Contentful Paint, DOMContentLoaded, Load, transfer size, request count, plus the slowest and largest requests.
 - Security: HTTPS, mixed content, response security headers, cookie flags, third-party hosts.
-- Top bar: the Advanced switch shows raw headers, attributes and cookie values.
 
 You may add buttons to an answer by writing a token on its own: [[go:home]] [[go:pick]] [[go:downloads]] [[go:files]] [[go:messages]] [[go:data]] [[go:speed]] [[go:safety]] open Overview, Elements, Network, Sources, Console, Storage, Performance and Security respectively; [[pick]] starts element selection; [[reload]] reloads the page and records. Use at most two.
 
@@ -835,7 +890,7 @@ async function sendChat(text) {
   try {
     let answer, via = '';
     if (S.apiKey) {
-      const sys = SYSTEM_BASE + (S.mode === 'simple' ? '\n\nThe user is not technical. Use plain, friendly words, avoid jargon (explain any technical term in a few words), and use the Simple-mode screen names (Overview, Page elements = Elements, Network activity = Network, Source files = Sources, Errors & logs = Console, Storage & cookies = Storage, Performance, Security, Assistant) and button names: Undo changes (Revert), Copy my changes (Copy CSS), Problems (the Issues filter), Save as spreadsheet (Export CSV), Check again (Run again), Page structure (the DOM tree).' : '\n\nThe user is a developer; technical terms are fine.') + ($('chat-ctx').checked ? '\n\n<page_context>\n' + chatContext() + '\n</page_context>' : '');
+      const sys = SYSTEM_BASE + (true ? '\n\nThe user is not technical. Use plain, friendly words, avoid jargon (explain any technical term in a few words), and use these screen names (Overview, Page elements = Elements, Network activity = Network, Source files = Sources, Errors & logs = Console, Storage & cookies = Storage, Performance, Security, Assistant) and button names: Undo changes (Revert), Copy my changes (Copy CSS), Problems (the Issues filter), Save as spreadsheet (Export CSV), Check again (Run again), Page structure (the DOM tree).' : '\n\nThe user is a developer; technical terms are fine.') + ($('chat-ctx').checked ? '\n\n<page_context>\n' + chatContext() + '\n</page_context>' : '');
       const hist = S.chat.slice(-19); while (hist.length && hist[0].role !== 'user') hist.shift();
       const r = await askWithFallback(sys, hist, {
         onText: t => { status.stop(); bot.classList.remove('thinking'); bot.innerHTML = renderMd(t); scroll(); },
@@ -854,7 +909,7 @@ async function sendChat(text) {
 function resetChat() {
   S.chat = []; $('chat-log').innerHTML = ''; $('chat-suggest').classList.remove('hidden');
   addMsg('bot', renderMd(T('Ask me how to do something here, or what something on this page means.\n\n', 'Ask about a feature, or about the page you are inspecting.\n\n') + (S.apiKey ? T("I can also see this page's problems if you leave the box below ticked.", 'Page diagnostics are included when the option below is enabled.') : T('I can answer common questions right now. For answers about your actual page, add a free Gemini API key under **Assistant settings**.', 'The built-in guide is active. Add a Gemini API key in **Assistant settings** for page-specific answers.'))));
-  $('chat-suggest').innerHTML = (S.mode === 'simple' ? SUGGESTIONS_S : SUGGESTIONS).map(q => '<button class="chip" data-q="' + esc(q) + '">' + esc(q) + '</button>').join('');
+  $('chat-suggest').innerHTML = SUGGESTIONS_S.map(q => '<button class="chip" data-q="' + esc(q) + '">' + esc(q) + '</button>').join('');
 }
 function updateMode() {
   $('chat-mode').textContent = S.apiKey ? 'Gemini, ' + S.models.length + ' models' : 'Built-in guide';
@@ -919,3 +974,10 @@ dt.network.onNavigated.addListener(url => {
 });
 setInterval(pollLogs, 1500);
 pollLogs(); refreshHome();
+
+/* ===== full tab ===== */
+$('open-tab').addEventListener('click', () => {
+  const url = chrome.runtime.getURL('panel.html?tab=' + dt.inspectedWindow.tabId);
+  try { chrome.tabs.create({url}); } catch (e) { window.open(url, '_blank'); }
+});
+if (IS_TAB) { document.title = 'Browser Inspector'; try { chrome.tabs.getCurrent(t => { S.selfTab = t && t.id; }); } catch (e) {} } else { try { startHost(); } catch (e) {} }

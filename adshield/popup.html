@@ -22,6 +22,7 @@
   <div class="row"><span>Protection</span><input type="checkbox" id="enabled"></div>
   <div class="host" id="host">-</div>
   <div class="muted">Popups and overlays removed: <span id="total">0</span></div>
+  <div class="muted" id="safeNote" style="display:none">Built-in safe site: AdShield is off here.</div>
   <div class="row"><button id="site">Disable on this site</button></div>
   <hr>
   <div class="row"><h2>AI mode (optional)</h2><input type="checkbox" id="aiEnabled"></div>
@@ -30,7 +31,7 @@
     <div class="row"><button id="saveKey">Save key</button></div>
     <div class="muted">Status: <span id="aiStatus">-</span></div>
     <div class="row"><button id="restore" class="off">Restore elements AI hid on this page</button></div>
-    <div class="muted">When on, short details about suspicious page elements (tag, class names, link domain, a few words of text) are sent to Anthropic using your own key. Off by default.</div>
+    <div class="muted">When on, short details about suspicious or hidden page elements (tag, class names, link domains, a few words of text) and blocked URLs without their query strings are sent to Anthropic using your own key. It also restores things the blocker hid by mistake. Off by default.</div>
   </div>
   <script src="popup.js"></script>
 </body>

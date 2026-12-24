@@ -17,7 +17,7 @@ ins.adsbygoogle,
 [id*="advert"],
 [id^="banner-ad"],
 [id^="bg-ad"],
-.ad, .ads, .adv, .adsbox, .ad-box, .ad-slot, .ad-unit, .sponsored, .sponsor-banner,
+.adsbox, .ad-box, .ad-slot, .ad-unit, .sponsor-banner,
 iframe[src*="doubleclick"],
 iframe[src*="googlesyndication"],
 iframe[src*="exoclick"],
@@ -53,4 +53,13 @@ div[data-mgid],
   width: 0 !important;
   height: 0 !important;
   pointer-events: none !important;
+}
+
+/* AI can mark a wrongly hidden element as real content: this restores it */
+[data-ab-keep][data-ab-keep] {
+  display: revert !important;
+  visibility: visible !important;
+  width: revert !important;
+  height: revert !important;
+  pointer-events: auto !important;
 }

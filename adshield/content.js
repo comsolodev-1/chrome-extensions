@@ -128,8 +128,57 @@
     return d;
   }
 
+  const COSMETIC_SEL = "ins.adsbygoogle, .adsbygoogle, [id^=\"google_ads\"], [id^=\"div-gpt-ad\"], [id^=\"ad-slot\"], [id^=\"adngin\"], [class*=\"popunder\"], [class*=\"pop-under\"], [class^=\"ad-banner\"], [class*=\" ad-banner\"], [class*=\"adbanner\"], [class*=\"ad_banner\"], [class*=\"ad-container\"], [class*=\"ad-wrapper\"], [class*=\"ads-container\"], [class*=\"advert\"], [id*=\"advert\"], [id^=\"banner-ad\"], [id^=\"bg-ad\"], .adsbox, .ad-box, .ad-slot, .ad-unit, .sponsor-banner, iframe[src*=\"doubleclick\"], iframe[src*=\"googlesyndication\"], iframe[src*=\"exoclick\"], iframe[src*=\"juicyads\"], iframe[src*=\"adsterra\"], iframe[src*=\"popads\"], iframe[src*=\"propeller\"], iframe[src*=\"highperformanceformat\"], iframe[src*=\"trafficjunky\"], iframe[src*=\"mgid\"], iframe[data-aa], a[href*=\"exoclick.\"], a[href*=\"juicyads.\"], a[href*=\"trafficjunky.\"], a[href*=\"adsterra.\"], a[href*=\"popads.\"], a[href*=\"onclickads.\"], a[href*=\"effectivegatecpm.\"], a[href*=\"profitablecpmrate.\"], a[href*=\"highperformanceformat.\"], a[href*=\"clickadu.\"], a[href*=\"hilltopads.\"], a[href*=\"monetag.\"], a[href*=\"/ads/\"], div[id*=\"taboola\"], div[id*=\"outbrain\"], div[class*=\"mgid\"], div[id*=\"mgid\"], div[data-mgid], .rc-wc, .revcontent";
+
+  const reviewed = new WeakSet();
+  let reviewCalls = 0;
+
+  async function aiReviewHidden() {
+    if (reviewCalls >= 6) return;
+    let found;
+    try { found = document.querySelectorAll(COSMETIC_SEL); } catch (e) { return; }
+    const picked = [];
+    for (const el of found) {
+      if (picked.length >= 6) break;
+      if (reviewed.has(el) || el.hasAttribute('data-ab-keep')) continue;
+      if (el.parentElement && el.parentElement.closest(COSMETIC_SEL)) continue;
+      const text = (el.textContent || '').trim().replace(/\s+/g, ' ');
+      const rich = el.querySelectorAll('img, a, p, h1, h2, h3, table').length;
+      if (text.length < 30 && rich < 3) continue; // empty ad slots are not worth asking about
+      reviewed.add(el);
+      picked.push({ el, text });
+    }
+    if (!picked.length) return;
+    reviewCalls++;
+    const items = picked.map(({ el, text }, i) => {
+      const cls = typeof el.className === 'string' ? el.className : '';
+      const hosts = [...new Set([...el.querySelectorAll('a[href]')].slice(0, 6).map(a => hostOf(a.href)))];
+      return {
+        id: i,
+        tag: el.tagName.toLowerCase(),
+        elId: (el.id || '').slice(0, 60),
+        cls: cls.slice(0, 100),
+        text: text.slice(0, 200),
+        links: el.querySelectorAll('a').length,
+        images: el.querySelectorAll('img').length,
+        linkHosts: hosts,
+        sig: [el.tagName, el.id, cls, Math.round(text.length / 50)].join('~')
+      };
+    });
+    let res;
+    try {
+      res = await chrome.runtime.sendMessage({ type: 'ai-classify', mode: 'review', host: location.hostname, items });
+    } catch (e) { return; }
+    if (!res || !res.verdicts) return;
+    picked.forEach(({ el }, i) => {
+      if (res.verdicts[i] === 'keep' && el.isConnected) el.setAttribute('data-ab-keep', '1');
+    });
+  }
+
   async function aiScan() {
-    if (!aiOn || !document.body || aiCalls >= 6) return;
+    if (!aiOn || !document.body) return;
+    aiReviewHidden();
+    if (aiCalls >= 6) return;
     const picked = [];
     for (const el of document.body.querySelectorAll(':scope > *, :scope > * > *, iframe')) {
       if (picked.length >= 8) break;

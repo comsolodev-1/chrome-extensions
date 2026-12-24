@@ -4,14 +4,16 @@ let tabId = null;
 
 async function render() {
   const s = await chrome.storage.local.get(['enabled', 'whitelist', 'total', 'aiEnabled', 'apiKey', 'aiStatus']);
-  const { enabled = true, whitelist = [], total = 0, aiEnabled = false } = s;
+  const { enabled = true, whitelist = [], total = 0, aiEnabled = false, safeSites = [] } = s;
+  const isSafe = safeSites.some(d => host === d || host.endsWith('.' + d));
+  $('safeNote').style.display = isSafe ? 'block' : 'none';
   $('enabled').checked = enabled;
   $('total').textContent = total;
   $('host').textContent = host || 'No site';
   const off = whitelist.includes(host);
   $('site').textContent = off ? 'Enable on this site' : 'Disable on this site';
   $('site').className = off ? '' : 'off';
-  $('site').disabled = !host;
+  $('site').disabled = !host || isSafe;
   $('aiEnabled').checked = aiEnabled;
   $('aiBox').style.display = aiEnabled ? 'block' : 'none';
   $('aiStatus').textContent = !s.apiKey ? 'Add your API key' : (s.aiStatus || 'Ready');

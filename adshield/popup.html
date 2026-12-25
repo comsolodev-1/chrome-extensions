@@ -3,36 +3,105 @@
 <head>
 <meta charset="utf-8">
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 14px system-ui, sans-serif; width: 290px; margin: 0; padding: 14px; }
-  h1 { font-size: 16px; margin: 0 0 10px; }
-  h2 { font-size: 13px; margin: 0; }
-  .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; gap: 8px; }
-  .host { font-weight: 600; word-break: break-all; }
-  .muted { opacity: .65; font-size: 12px; }
-  button { padding: 7px 10px; border-radius: 8px; border: 1px solid #8884; background: #4f46e5; color: #fff; cursor: pointer; width: 100%; }
-  button.off { background: transparent; color: inherit; }
-  input[type=password] { width: 100%; box-sizing: border-box; padding: 6px; border-radius: 6px; border: 1px solid #8886; background: transparent; color: inherit; }
-  hr { border: 0; border-top: 1px solid #8883; margin: 12px 0; }
-  #aiBox { display: none; }
+  :root { color-scheme: light dark; --bg:#fff; --card:#f4f5f9; --text:#1c1d22; --muted:#6b6f7a; --accent:#4f46e5; --ok:#16a34a; --warn:#b45309; --bad:#dc2626; --line:rgba(0,0,0,.1); }
+  @media (prefers-color-scheme: dark) { :root { --bg:#17181c; --card:#22242a; --text:#f0f1f5; --muted:#9a9eaa; --warn:#fbbf24; --line:rgba(255,255,255,.14); } }
+  * { box-sizing: border-box; }
+  body { margin:0; width:330px; padding:14px; font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text); }
+  .top { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .brand { font-size:17px; font-weight:700; }
+  .brand small { display:block; font-size:12px; font-weight:400; color:var(--muted); }
+  .card { background:var(--card); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .host { font-weight:600; word-break:break-all; }
+  .chip { display:inline-block; font-size:11px; font-weight:600; padding:2px 8px; border-radius:99px; background:rgba(22,163,74,.15); color:var(--ok); margin-top:2px; }
+  .chip.paused { background:rgba(180,83,9,.15); color:var(--warn); }
+  .chip.safe { background:rgba(79,70,229,.15); color:var(--accent); }
+  .muted { color:var(--muted); font-size:12px; }
+  .stat { text-align:center; margin:2px 0 10px; color:var(--muted); font-size:12px; }
+  .stat b { color:var(--text); font-size:15px; }
+  button { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text); cursor:pointer; width:100%; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.small { width:auto; padding:5px 10px; font-size:12px; }
+  button:disabled { opacity:.5; cursor:default; }
+  .btns { display:flex; gap:6px; margin-top:8px; }
+  input[type=password], select { width:100%; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  .keybox { position:relative; }
+  .keybox input { padding-right:40px; }
+  .eye { position:absolute; right:2px; top:2px; bottom:2px; width:36px; padding:0; border:0; background:transparent; font-size:16px; line-height:1; }
+  .switch { position:relative; display:inline-block; width:42px; height:24px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; }
+  .slider { position:absolute; inset:0; background:#9aa0ad; border-radius:24px; transition:.15s; cursor:pointer; }
+  .slider::before { content:""; position:absolute; width:18px; height:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.15s; }
+  .switch input:checked + .slider { background:var(--accent); }
+  .switch input:checked + .slider::before { transform:translateX(18px); }
+  .badge { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); border:1px solid var(--line); border-radius:99px; padding:1px 6px; margin-left:6px; }
+  .ok { color:var(--ok); font-weight:600; }
+  .err { color:var(--bad); font-size:12px; margin-top:6px; }
+  a { color:var(--accent); }
+  label.lbl { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  details { font-size:12px; color:var(--muted); }
+  details summary { cursor:pointer; font-weight:600; color:var(--text); }
+  details p { margin:6px 0 0; }
+  .hide { display:none !important; }
 </style>
 </head>
 <body>
-  <h1>AdShield</h1>
-  <div class="row"><span>Protection</span><input type="checkbox" id="enabled"></div>
-  <div class="host" id="host">-</div>
-  <div class="muted">Popups and overlays removed: <span id="total">0</span></div>
-  <div class="muted" id="safeNote" style="display:none">Built-in safe site: AdShield is off here.</div>
-  <div class="row"><button id="site">Disable on this site</button></div>
-  <hr>
-  <div class="row"><h2>AI mode (optional)</h2><input type="checkbox" id="aiEnabled"></div>
-  <div id="aiBox">
-    <input type="password" id="apiKey" placeholder="Your Anthropic API key (sk-ant-...)">
-    <div class="row"><button id="saveKey">Save key</button></div>
-    <div class="muted">Status: <span id="aiStatus">-</span></div>
-    <div class="row"><button id="restore" class="off">Restore elements AI hid on this page</button></div>
-    <div class="muted">When on, short details about suspicious or hidden page elements (tag, class names, link domains, a few words of text) and blocked URLs without their query strings are sent to Anthropic using your own key. It also restores things the blocker hid by mistake. Off by default.</div>
+  <div class="top">
+    <div class="brand">🛡️ AdShield<small id="statusLine">Blocking ads and popups</small></div>
+    <label class="switch" title="Turn AdShield on or off everywhere"><input type="checkbox" id="enabled"><span class="slider"></span></label>
   </div>
+
+  <div class="card">
+    <div class="host" id="host">-</div>
+    <span class="chip" id="chip">Protected</span>
+    <div class="muted hide" id="safeNote" style="margin-top:6px">This is an ad-free site on the built-in safe list, so AdShield stays out of the way.</div>
+    <div class="btns"><button id="site">Pause on this site</button></div>
+  </div>
+
+  <div class="stat"><b id="total">0</b> ads and popups removed so far</div>
+
+  <div class="card">
+    <div class="row">
+      <div><b>AI helper</b><span class="badge">Optional</span></div>
+      <label class="switch"><input type="checkbox" id="aiEnabled"><span class="slider"></span></label>
+    </div>
+    <div class="muted" style="margin-top:4px">Uses Google Gemini to catch ads the rules miss, and to bring back real content that was blocked by mistake.</div>
+
+    <div id="aiBody" class="hide">
+      <div id="keyForm" class="hide">
+        <label class="lbl" for="apiKey">Your Gemini API key</label>
+        <div class="keybox"><input type="password" id="apiKey" placeholder="Paste key here" autocomplete="off" spellcheck="false"><button type="button" class="eye" id="eye" title="Show key" aria-label="Show or hide key">👁</button></div>
+        <div class="btns">
+          <button class="primary" id="saveKey">Save key</button>
+          <button id="cancelKey" class="hide" style="width:auto">Cancel</button>
+        </div>
+        <div class="muted" style="margin-top:6px">No key yet? <a href="#" id="getKey">Get a free one from Google AI Studio</a>.</div>
+        <div class="err hide" id="keyMsg"></div>
+      </div>
+
+      <div id="keyOk" class="hide">
+        <div class="row" style="margin-top:10px">
+          <span class="ok">✓ API key saved</span>
+          <span>
+            <button class="small" id="changeKey">Change</button>
+            <button class="small" id="removeKey">Remove</button>
+          </span>
+        </div>
+        <label class="lbl" for="model">Model</label>
+        <select id="model"></select>
+        <div class="muted" style="margin-top:8px">Status: <span id="aiStatus">Ready</span></div>
+        <div class="btns"><button id="restore">Undo AI changes on this page</button></div>
+      </div>
+    </div>
+  </div>
+
+  <details>
+    <summary>🔒 Privacy</summary>
+    <p><b>AdShield collects nothing.</b> No accounts, no tracking, no servers of ours. Your settings stay on this device.</p>
+    <p>The only thing that ever leaves your browser is what the optional AI helper sends to Google Gemini, and only while it is switched on: short details about suspicious page elements (tag, class names, link domains, a few words of text) and blocked web addresses without their query strings. Gemini does the thinking for the AI feature, so Google's terms apply to that data.</p>
+    <p>Your API key is saved only on this device and is sent only to Google. It is never shown again after you save it.</p>
+  </details>
+
   <script src="popup.js"></script>
 </body>
 </html>

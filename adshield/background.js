@@ -108,8 +108,11 @@ chrome.runtime.onMessage.addListener((msg) => {
 });
 
 
-// ---------- Optional AI mode ----------
-const AI_MODEL = 'claude-haiku-5-5';
+// ---------- Optional AI mode (Google Gemini, Flash-Lite models only) ----------
+// To allow a newer Flash-Lite model later, add its ID to this list (first one is the default).
+const AI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
+
 const AI_SYSTEM = `You help an ad blocker decide about page elements. Each element is described by metadata only.
 Answer "remove" only for ads, popups, popunders, push-notification prompts, fake download buttons, or invisible click-hijack overlays.
 Answer "keep" for anything that is part of the site's real content or UI (video players, menus, modals the user opened, cookie notices, login boxes, story or slideshow layers, captchas).
@@ -131,10 +134,23 @@ Reply with ONLY a JSON array like [{"id":0,"v":"remove"},{"id":1,"v":"keep"}].`;
 
 let aiTimes = [];
 
+async function ensureAiDefaults() {
+  const s = await chrome.storage.local.get(['aiModel']);
+  await chrome.storage.local.set({
+    aiModels: AI_MODELS,
+    aiModel: AI_MODELS.includes(s.aiModel) ? s.aiModel : AI_MODELS[0]
+  });
+  // The earlier version stored a different provider's key under this name: drop it
+  await chrome.storage.local.remove('apiKey');
+}
+chrome.runtime.onInstalled.addListener(ensureAiDefaults);
+chrome.runtime.onStartup.addListener(ensureAiDefaults);
+
 async function aiClassify(host, items, mode = 'scan') {
-  const { aiEnabled, apiKey, aiCache = {} } =
-    await chrome.storage.local.get(['aiEnabled', 'apiKey', 'aiCache']);
-  if (!aiEnabled || !apiKey) return { verdicts: {} };
+  const { aiEnabled, aiKeySet, geminiKey, aiModel, aiCache = {} } =
+    await chrome.storage.local.get(['aiEnabled', 'aiKeySet', 'geminiKey', 'aiModel', 'aiCache']);
+  if (!aiEnabled || !aiKeySet || !geminiKey) return { verdicts: {} };
+  const model = AI_MODELS.includes(aiModel) ? aiModel : AI_MODELS[0];
 
   const verdicts = {};
   const todo = [];
@@ -149,28 +165,28 @@ async function aiClassify(host, items, mode = 'scan') {
   if (aiTimes.length >= 15) return { verdicts };
   aiTimes.push(now);
 
+  const system = mode === 'review' ? AI_REVIEW : mode === 'request' ? AI_REQ : AI_SYSTEM;
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
+    const res = await fetch(`${GEMINI}/models/${model}:generateContent`, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey },
       body: JSON.stringify({
-        model: AI_MODEL,
-        max_tokens: 400,
-        system: mode === 'review' ? AI_REVIEW : mode === 'request' ? AI_REQ : AI_SYSTEM,
-        messages: [{ role: 'user', content: JSON.stringify({ site: host, elements: todo }) }]
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: JSON.stringify({ site: host, elements: todo }) }] }],
+        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 1024 }
       })
     });
     if (!res.ok) {
-      await chrome.storage.local.set({ aiStatus: res.status === 401 ? 'Invalid API key' : 'API error ' + res.status });
+      const msg = res.status === 400 || res.status === 401 || res.status === 403 ? 'Key rejected. Tap Change key.'
+        : res.status === 429 ? 'Gemini rate limit reached. Try again soon.'
+        : res.status === 404 ? 'Model not available. Pick another one.'
+        : 'Gemini error ' + res.status;
+      await chrome.storage.local.set({ aiStatus: msg });
       return { verdicts };
     }
     const data = await res.json();
-    const text = (data.content || []).map(c => c.text || '').join('');
+    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+    const text = parts.map(p => p.text || '').join('');
     const arr = JSON.parse(text.replace(/```json|```/g, '').trim());
     for (const r of arr) {
       if (r && (r.v === 'remove' || r.v === 'keep')) {
@@ -183,13 +199,14 @@ async function aiClassify(host, items, mode = 'scan') {
     if (keys.length > 500) keys.slice(0, keys.length - 500).forEach(k => delete aiCache[k]);
     await chrome.storage.local.set({ aiCache, aiStatus: 'Working' });
   } catch (e) {
-    await chrome.storage.local.set({ aiStatus: 'Request failed' });
+    await chrome.storage.local.set({ aiStatus: 'Could not reach Gemini' });
   }
   return { verdicts };
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg && msg.type === 'ai-classify') {
+  if (!msg) return;
+  if (msg.type === 'ai-classify') {
     aiClassify(String(msg.host || ''), Array.isArray(msg.items) ? msg.items.slice(0, 8) : [],
       msg.mode === 'review' ? 'review' : 'scan')
       .then(sendResponse)
@@ -197,7 +214,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 });
-
 
 // ---------- AI review of blocked network requests (works when the extension is loaded unpacked) ----------
 const reqQueue = new Map();
@@ -221,8 +237,8 @@ function queueReview(info) {
 async function flushReviews() {
   const batch = [...reqQueue.values()];
   reqQueue.clear();
-  const { aiEnabled, apiKey, aiAllow = [] } = await chrome.storage.local.get(['aiEnabled', 'apiKey', 'aiAllow']);
-  if (!aiEnabled || !apiKey || !batch.length) return;
+  const { aiEnabled, aiKeySet, aiAllow = [] } = await chrome.storage.local.get(['aiEnabled', 'aiKeySet', 'aiAllow']);
+  if (!aiEnabled || !aiKeySet || !batch.length) return;
 
   const bySite = {};
   batch.forEach(x => (bySite[x.site] = bySite[x.site] || []).push(x));

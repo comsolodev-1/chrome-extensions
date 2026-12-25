@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body{width:310px;margin:0;font:14px/1.45 system-ui;color:#17212b;background:#fff}
+  header{padding:16px;color:#fff;background:#475569}
+  h1{margin:0;font-size:20px}
+  main{padding:14px 16px}
+  ul{padding-left:18px;margin:0 0 10px}
+  button,select,input[type=password]{width:100%;box-sizing:border-box;margin:4px 0;padding:8px;font:inherit}
+  label{display:block;margin-top:8px}
+  .safe{background:#1d7a4f}.caution{background:#8a5200}.danger{background:#c0262d}
+</style>
+<header id="head"><h1 id="verdict">Checking…</h1><div id="site"></div></header>
+<main>
+  <ul id="reasons"></ul>
+  <button id="check">Check with AI</button>
+  <button id="trust">Trust this site</button>
+  <label><input type="checkbox" id="ai"> Auto AI check on suspicious or login pages</label>
+  <label>Model <select id="model">
+    <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (fast)</option>
+    <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option>
+    <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
+    <option value="gemini-3.8-flash">Gemini 3.8 Flash (strongest)</option>
+  </select></label>
+  <label>Gemini API key <input type="password" id="key" placeholder="Paste your key"></label>
+  <small>AI checks send the page address, title and some page text to Google.</small>
+</main>
+<script src="popup.js"></script>

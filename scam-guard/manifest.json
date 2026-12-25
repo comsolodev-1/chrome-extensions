@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Scam and Phishing Guard",
+  "version": "1.0.0",
+  "description": "Warns you about fake login pages and scam sites.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://generativelanguage.googleapis.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_idle" }],
+  "action": { "default_popup": "popup.html" }
+}

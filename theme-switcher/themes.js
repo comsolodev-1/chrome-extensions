@@ -66,4 +66,4 @@ const season = (name, icon, a, b, particles, rises = false) => ({
 THEMES.sepia = { name: "Sepia reading", icon: "📜", accent: "#8a6d3b", particles: [],
   css: "html { filter: sepia(0.55) !important; }" };
 
-const customTheme = c => season("My theme", "🎨", c.color, c.color, [c.emoji || "✨"]);
+const customTheme = c => season("My theme", "🎨", c.color, c.color2 || c.color, (c.emoji || "✨").split(" "), c.rises);

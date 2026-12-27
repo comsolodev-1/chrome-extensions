@@ -1,3 +1,5 @@
+// Change this if Google retires the model.
+const MODEL = "gemini-3.8-flash";
 const $ = id => document.getElementById(id);
 
 (async () => {
@@ -46,11 +48,51 @@ const $ = id => document.getElementById(id);
     $(id).value = state.custom[id];
     $(id).onchange = e => {
       state.custom[id] = e.target.value;
+      if (id === "color") delete state.custom.color2;
       if ($("siteOnly").checked) state.sites[host] = "custom";
       else { state.globalTheme = "custom"; delete state.sites[host]; }
       save();
       render();
     };
   }
+  $("apiKey").value = state.apiKey || "";
+  $("apiKey").onchange = e => { state.apiKey = e.target.value.trim(); save(); };
+
+  $("generate").onclick = async () => {
+    const wish = $("prompt").value.trim();
+    const say = text => $("status").textContent = text;
+    if (!state.apiKey) return say("Add your Gemini API key below first.");
+    if (!wish) return say("Describe the theme you want.");
+    $("generate").disabled = true;
+    say("Creating your theme…");
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": state.apiKey },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Design a website theme for: "${wish}". Reply with JSON only: {"color":"#rrggbb, readable on white","color2":"#rrggbb","emoji":["3 emojis"],"rises":true if they should float upward}` }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || res.status);
+      const t = JSON.parse(data.candidates[0].content.parts.map(x => x.text || "").join(""));
+      // Only accept real hex colors, since they go into page CSS.
+      const hex = /^#[0-9a-f]{6}$/i;
+      if (!hex.test(t.color) || !hex.test(t.color2)) throw new Error("Gemini sent invalid colors. Try again.");
+      state.custom = { color: t.color, color2: t.color2, emoji: [].concat(t.emoji).slice(0, 5).join(" "), rises: t.rises === true };
+      if ($("siteOnly").checked) state.sites[host] = "custom";
+      else { state.globalTheme = "custom"; delete state.sites[host]; }
+      await save();
+      $("color").value = state.custom.color;
+      $("emoji").value = state.custom.emoji;
+      render();
+      say("Theme applied.");
+    } catch (err) {
+      say(`Could not create the theme: ${err.message}`);
+    } finally {
+      $("generate").disabled = false;
+    }
+  };
   render();
 })();

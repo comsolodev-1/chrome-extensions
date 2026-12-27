@@ -21,13 +21,23 @@
   :focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
   input[type=color], input[type=text] { appearance: auto; width: 56px; height: 28px; border-radius: 6px; background: transparent; text-align: center; }
   input[type=color]::before, input[type=text]::before { content: none; }
+  #prompt, #apiKey { appearance: auto; box-sizing: border-box; width: 100%; height: 34px; margin: 6px 0; padding: 0 8px; border: 1px solid #8886; border-radius: 8px; background: transparent; text-align: left; }
+  #prompt::before, #apiKey::before { content: none; }
+  #generate { width: 100%; padding: 8px; background: var(--a); color: #fff; }
+  #generate:disabled { opacity: .5; }
+  #status:not(:empty) { margin: 6px 0; }
+  details { margin: 8px 0; font-size: 12px; }
 </style>
 <header><h1>Season Skins</h1><p id="host"></p></header>
 <main>
 <label><input type="checkbox" id="siteOnly"> Only for this site</label>
+<input type="text" id="prompt" placeholder="Describe a theme: cozy coffee shop">
+<button id="generate">Create with Gemini</button>
+<p id="status" role="status"></p>
+<details><summary>Gemini API key</summary><input type="password" id="apiKey" placeholder="Paste your key"></details>
 <div id="themes"></div>
 <label>My theme color <input type="color" id="color"></label>
-<label>My theme emoji <input type="text" id="emoji" maxlength="4"></label>
+<label>My theme emoji <input type="text" id="emoji" maxlength="30"></label>
 <label><input type="checkbox" id="effects"> Falling decorations</label>
 </main>
 <script src="themes.js"></script>

@@ -1,5 +1,5 @@
 window.safeFill ||= (() => {
-  let found = [], history = [], scannedUrl = '';
+  let loose = [], found = [], history = [], scannedUrl = '';
   const BLOCK = /password|passcode|\botp\b|one time|verification|captcha|\bcvv\b|\bcvc\b|card|account (no|num)|bank|routing|iban|\bpin\b|\bssn\b|\bsss\b|\btin\b|phil ?health|pag ?ibig|passport|licen[sc]e|national id|phil ?sys|secret|security|user ?name|search|country code/;
   const OTHER_PERSON = /emergency|guardian|mother|father|parent|spouse|reference|referr|beneficiary|recipient|friend|maiden/;
   // Order matters: the first rule that matches a piece of text wins.
@@ -34,13 +34,13 @@ window.safeFill ||= (() => {
 
   function classify(el) {
     const tokens = (el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/);
-    if (tokens.some(t => /^cc-|password|one-time-code/.test(t))) return null;
+    if (tokens.some(t => /^cc-|password|one-time-code/.test(t))) return false;
     const all = texts(el), section = clean(el.closest('fieldset')?.querySelector('legend')?.textContent);
-    if ([...all, section].some(t => BLOCK.test(t) || OTHER_PERSON.test(t))) return null;
+    if ([...all, section].some(t => BLOCK.test(t) || OTHER_PERSON.test(t))) return false;
     const auto = AUTO[tokens.at(-1)];
     if (auto) return auto;
     const keys = new Set(all.map(t => RULES.find(r => r[1].test(t))?.[0]).filter(Boolean));
-    return keys.size === 1 ? [...keys][0] : null; // conflicting clues: leave it alone
+    return keys.size === 1 ? [...keys][0] : keys.size ? false : null; // conflicting clues: leave it alone
   }
 
   const usable = el => {
@@ -74,21 +74,35 @@ window.safeFill ||= (() => {
 
   return {
     scan(profile) {
-      scannedUrl = location.href; found = [];
+      scannedUrl = location.href; found = []; loose = [];
       for (const el of document.querySelectorAll('input,select,textarea')) {
         if (el.tagName === 'INPUT' && !['text', 'email', 'tel', 'date', 'number'].includes(el.type)) continue;
         if (!usable(el) || !empty(el)) continue;
         const key = classify(el), value = key && valueFor(el, key, profile);
+        if (key === null && texts(el).length) loose.push(el);
         if (value) found.push({el, key, value, label: (texts(el)[0] || key).slice(0, 40)});
       }
-      return {host: location.host, secure: location.protocol === 'https:',
+      return {unknown: loose.map((el, n) => ({n, text: texts(el).join(' | ').slice(0, 150)})),
+        host: location.host, secure: location.protocol === 'https:',
         matches: found.map((f, id) => ({id, label: f.label, key: f.key}))};
+    },
+    add({picks, profile}) {
+      if (location.href !== scannedUrl) return [];
+      const added = [];
+      for (const {n, key} of picks) {
+        const el = loose[n];
+        const value = el && el.isConnected && usable(el) && empty(el) && classify(el) === null && valueFor(el, key, profile);
+        if (!value || found.some(f => f.el === el)) continue;
+        added.push({id: found.length, key, label: texts(el)[0].slice(0, 40)});
+        found.push({el, key, value, label: texts(el)[0], ai: true});
+      }
+      return added;
     },
     fill(ids) {
       if (location.href !== scannedUrl) return 0;
       history = [];
       for (const f of ids.map(i => found[i])) {
-        if (!f || !f.el.isConnected || !usable(f.el) || !empty(f.el) || classify(f.el) !== f.key) continue;
+        if (!f || !f.el.isConnected || !usable(f.el) || !empty(f.el) || classify(f.el) !== (f.ai ? null : f.key)) continue;
         const before = f.el.value;
         set(f.el, f.value);
         history.push({el: f.el, before, after: f.el.value});

@@ -16,6 +16,9 @@ b{color:var(--err)}
 <textarea id="text" placeholder="Type or paste your writing"></textarea>
 <button id="check">Check writing</button><button id="copy">Copy text</button>
 <button id="all">Fix all</button>
+<button id="deep">Deeper check</button>
+<p id="result" style="white-space:pre-wrap;max-height:120px;overflow:auto"></p>
+<button id="use" hidden>Use this version</button>
 <p id="count"></p>
 <p id="status" role="status"></p>
 <ul id="list"></ul>
@@ -24,3 +27,4 @@ b{color:var(--err)}
 </details>
 <script src="rules.js"></script>
 <script src="popup.js"></script>
+<script type="module" src="deep.js"></script>

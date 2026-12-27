@@ -15,7 +15,12 @@ b{color:var(--err)}
 <h1>Writing checker</h1>
 <textarea id="text" placeholder="Type or paste your writing"></textarea>
 <button id="check">Check writing</button><button id="copy">Copy text</button>
+<button id="all">Fix all</button>
+<p id="count"></p>
 <p id="status" role="status"></p>
 <ul id="list"></ul>
+<details><summary>Teach it a word</summary>
+<input id="wrong" placeholder="Wrong word" size="12"> <input id="right" placeholder="Correct word" size="12"><button id="teach">Save word</button>
+</details>
 <script src="rules.js"></script>
 <script src="popup.js"></script>

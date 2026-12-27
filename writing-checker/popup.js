@@ -47,21 +47,42 @@ function fix(m, value) {
   const shift = value.length - m.length;
   issues = issues.filter(x => x !== m && (x.offset + x.length <= m.offset || x.offset >= end));
   issues.forEach(x => { if (x.offset >= end) x.offset += shift; });
-  save(); show();
+  save(); show(); count();
 }
 
 const ignored = () => JSON.parse(localStorage.getItem('ignored') || '[]');
 function run() {
   clear();
   if (!box.value.trim()) { $('status').textContent = 'Type some text first.'; return; }
-  issues = checkText(box.value, ignored());
+  issues = checkText(box.value, ignored(), mine());
   show();
 }
 $('check').onclick = run;
+
+const mine = () => JSON.parse(localStorage.getItem('mine') || '{}');
+const count = () => {
+  $('count').textContent = `Words: ${(box.value.match(/\S+/g) || []).length}, characters: ${box.value.length}`;
+};
+$('teach').onclick = () => {
+  const wrong = $('wrong').value.trim().toLowerCase(), right = $('right').value.trim();
+  if (!/^[a-z]+$/.test(wrong) || !right) { $('status').textContent = 'Enter one wrong word (letters only) and its correction.'; return; }
+  localStorage.setItem('mine', JSON.stringify({ ...mine(), [wrong]: right }));
+  $('wrong').value = $('right').value = '';
+  run();
+  $('status').textContent += ' Word saved.';
+};
+$('all').onclick = () => {
+  run();
+  // Work from the end so earlier positions stay correct.
+  for (const m of [...issues].reverse()) {
+    box.value = box.value.slice(0, m.offset) + m.replacements[0].value + box.value.slice(m.offset + m.length);
+  }
+  save(); run(); count();
+};
 
 $('copy').onclick = async () => {
   await navigator.clipboard.writeText(box.value);
   $('status').textContent = 'Copied.';
 };
-box.oninput = () => { clear(); save(); };
-start();
+box.oninput = () => { clear(); save(); count(); };
+start().then(count);

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "My Writing Checker",
-  "version": "2.0",
+  "version": "3.0",
   "description": "My own grammar and typo checker.",
   "action": {
     "default_popup": "popup.html",

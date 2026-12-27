@@ -1,0 +1,50 @@
+(() => {
+  const isTop = window === window.top;
+  let style, layer;
+
+  function apply({ globalTheme = "none", sites = {}, effects = true }) {
+    const key = sites[location.hostname] ?? globalTheme;
+    const theme = THEMES[key] || THEMES.none;
+    style?.remove();
+    layer?.remove();
+    // Frames are already inverted along with the parent page.
+    if (!isTop || key === "none") return;
+
+    style = document.createElement("style");
+    style.textContent = theme.css + `
+      #ss-tint, #ss-bar, #ss-fx { position: fixed; pointer-events: none; z-index: 2147483647; }
+      #ss-tint { inset: 0; opacity: .07; }
+      #ss-bar { top: 0; left: 0; right: 0; height: 6px; }
+      #ss-fx { inset: 0; overflow: hidden; }`;
+    document.documentElement.append(style);
+    if (key === "dark") return;
+
+    layer = document.createElement("div");
+    layer.setAttribute("aria-hidden", "true");
+    layer.innerHTML = '<div id="ss-tint"></div><div id="ss-bar"></div><div id="ss-fx"></div>';
+    document.documentElement.append(layer);
+
+    if (!effects || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const fx = layer.querySelector("#ss-fx");
+    const rises = key === "valentines";
+    for (let i = 0; i < 24; i++) {
+      const p = document.createElement("span");
+      p.textContent = theme.particles[i % theme.particles.length];
+      p.style.cssText = `position:absolute;top:-40px;left:${Math.random() * 100}%;font-size:${12 + Math.random() * 16}px;opacity:.8`;
+      fx.append(p);
+      const path = [
+        { transform: "translate(0, 0)" },
+        { transform: `translate(${Math.random() * 120 - 60}px, calc(100vh + 80px))` }
+      ];
+      p.animate(rises ? path.reverse() : path, {
+        duration: 8000 + Math.random() * 10000,
+        delay: -Math.random() * 18000,
+        iterations: Infinity
+      });
+    }
+  }
+
+  const load = () => chrome.storage.local.get(null).then(apply);
+  chrome.storage.onChanged.addListener(load);
+  load();
+})();

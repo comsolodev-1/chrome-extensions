@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+:root{color-scheme:light dark;--bg:#f7f9fc;--fg:#14213d;--mute:#5b6478;--line:#d9dfea;--fail:#c62f3b;--warn:#a86500;--pass:#137a52}
+@media(prefers-color-scheme:dark){:root{--bg:#101a30;--fg:#eef2fb;--mute:#a6b0c6;--line:#2b3857;--fail:#ff7b84;--warn:#f0b04d;--pass:#55d39c}}
+body{width:380px;margin:0;padding:16px;background:var(--bg);color:var(--fg);font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;gap:14px;align-items:center}
+#score{font:700 44px/1 Georgia,serif}
+#url{color:var(--mute);word-break:break-all;font-size:11px}
+ul{list-style:none;margin:12px 0;padding:0}
+li{border-top:1px solid var(--line);padding:8px 0 8px 10px;border-left:4px solid var(--c)}
+li b{display:block}
+li span{color:var(--mute);overflow-wrap:anywhere}
+.fail{--c:var(--fail)}.warn{--c:var(--warn)}.pass{--c:var(--pass)}
+button{font:inherit;padding:7px 12px;border:1px solid var(--line);background:none;color:inherit;border-radius:4px;cursor:pointer}
+</style>
+<header><div id="score">…</div><div><b id="sum">Checking page</b><div id="url"></div></div></header>
+<ul id="list"></ul>
+<button id="copy" hidden>Copy report</button>
+<script src="popup.js"></script>

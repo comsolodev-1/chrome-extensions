@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "SEO Lens",
+  "version": "1.0",
+  "description": "Check the on-page SEO of any site you visit.",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_popup": "popup.html" }
+}

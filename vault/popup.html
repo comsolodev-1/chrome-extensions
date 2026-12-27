@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
+<body>
+<header><h1>Strongbox</h1><button id="lock" hidden>Lock</button></header>
+<p id="msg" role="status"></p>
+
+<form id="auth" hidden>
+  <p id="hint"></p>
+  <input id="master" type="password" placeholder="Master password" required autofocus>
+  <input id="confirm" type="password" placeholder="Repeat master password">
+  <button class="primary" id="authBtn"></button>
+  <label id="restoreRow">Restore a backup <input id="restore" type="file" accept=".json"></label>
+</form>
+
+<section id="list" hidden>
+  <input id="search" type="search" placeholder="Search">
+  <ul id="items"></ul>
+  <div class="row"><button class="primary" id="add">Add login</button><button id="capture">Save from page</button></div>
+  <button id="export">Download encrypted backup</button>
+</section>
+
+<form id="edit" hidden autocomplete="off">
+  <input id="url" type="url" placeholder="https://example.com" required>
+  <input id="user" placeholder="Username or email">
+  <input id="pass" type="password" placeholder="Password" required>
+  <div class="row"><button type="button" id="gen">Generate</button><button type="button" id="show">Show</button></div>
+  <div class="row"><button class="primary">Save login</button><button type="button" id="cancel">Cancel</button></div>
+</form>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

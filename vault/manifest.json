@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Strongbox Password Manager",
+  "version": "1.0.0",
+  "description": "Save, generate and fill passwords. Encrypted on your device.",
+  "minimum_chrome_version": "102",
+  "permissions": ["storage", "activeTab", "scripting", "alarms"],
+  "action": { "default_popup": "popup.html" },
+  "background": { "service_worker": "background.js" }
+}

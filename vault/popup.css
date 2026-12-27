@@ -15,4 +15,5 @@ header button { color: var(--ink); padding: 3px 10px; }
 ul { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; }
 li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 li .row { margin-top: 5px; } li button { padding: 3px; font-size: 12px; }
+#offer { display: grid; gap: 6px; padding: 8px; border: 2px solid var(--brass); border-radius: 6px; overflow-wrap: anywhere; }
 #msg { margin: 0; padding: 0 12px; } #msg:not(:empty) { padding-top: 8px; }

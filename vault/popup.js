@@ -54,13 +54,15 @@ $('auth').onsubmit = async e => {
 
 async function render() {
   show('list');
+  await offer();
   const here = originOf((await activeTab())?.url);
   const q = $('search').value.toLowerCase();
   const found = entries.filter(x => (x.url + x.user).toLowerCase().includes(q))
     .sort((a, b) => (b.url === here) - (a.url === here) || a.url.localeCompare(b.url));
   $('items').replaceChildren(...found.map(x => {
     const li = document.createElement('li'), row = document.createElement('div');
-    li.textContent = `${new URL(x.url).host}: ${x.user || '(no username)'}`;
+    const reused = entries.some(y => y.id !== x.id && y.pass === x.pass);
+    li.textContent = `${new URL(x.url).host}: ${x.user || '(no username)'}${reused ? ' ⚠ Reused password' : ''}`;
     row.className = 'row';
     const btn = (label, fn) => {
       const b = document.createElement('button');
@@ -80,6 +82,33 @@ async function render() {
     return li;
   }));
   if (!found.length) $('items').textContent = entries.length ? 'No matches.' : 'No logins yet. Add one below.';
+}
+async function dropOffer() {
+  await chrome.storage.session.remove('pending');
+  await chrome.action.setBadgeText({ text: '' });
+  $('offer').hidden = true;
+}
+async function offer() {
+  const { pending: p } = await chrome.storage.session.get('pending');
+  $('offer').hidden = !p;
+  if (!p) return;
+  const same = entries.filter(x => x.url === p.url);
+  const old = same.find(x => x.user === p.user) || (!p.user && same.length === 1 ? same[0] : null);
+  if (old?.pass === p.pass) return dropOffer(); // already saved
+  const host = new URL(p.url).host, who = old?.user || p.user || 'this login';
+  $('offerText').textContent = old ? `Update the password for ${who} on ${host}?` : `Save ${who} for ${host}?`;
+  $('accept').textContent = old ? 'Update' : 'Save';
+  $('accept').onclick = async () => {
+    const item = { id: old?.id || crypto.randomUUID(), url: p.url, user: old?.user || p.user, pass: p.pass };
+    entries = [...entries.filter(x => x.id !== item.id), item];
+    await save(); await dropOffer(); touch(); say('Saved.'); render();
+  };
+  $('later').onclick = dropOffer;
+  $('never').onclick = async () => {
+    const { never = [] } = await chrome.storage.local.get('never');
+    await chrome.storage.local.set({ never: [...never, p.url] });
+    await dropOffer();
+  };
 }
 async function copy(text, note) { await navigator.clipboard.writeText(text); say(note); }
 

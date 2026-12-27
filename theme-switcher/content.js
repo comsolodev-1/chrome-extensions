@@ -13,8 +13,8 @@
     style = document.createElement("style");
     style.textContent = theme.css + `
       #ss-tint, #ss-bar, #ss-fx { position: fixed; pointer-events: none; z-index: 2147483647; }
-      #ss-tint { inset: 0; opacity: .07; }
-      #ss-bar { top: 0; left: 0; right: 0; height: 6px; }
+      #ss-tint { inset: 0; opacity: .4; }
+      #ss-bar { top: 0; left: 0; right: 0; height: 5px; box-shadow: 0 2px 12px #0004; }
       #ss-fx { inset: 0; overflow: hidden; }`;
     document.documentElement.append(style);
     if (key === "dark") return;

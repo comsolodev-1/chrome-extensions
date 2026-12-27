@@ -1,19 +1,30 @@
 <!doctype html>
 <meta charset="utf-8">
 <style>
-  :root { color-scheme: light dark; }
-  body { width: 260px; margin: 0; padding: 14px; font: 14px system-ui, sans-serif; }
-  h1 { font: 700 20px Georgia, serif; margin: 0 0 4px; }
-  p { margin: 0 0 10px; opacity: .7; font-size: 12px; overflow-wrap: anywhere; }
-  label { display: block; margin: 8px 0; }
-  #themes { display: grid; gap: 6px; }
-  button { font: inherit; text-align: left; padding: 9px 12px; border: 2px solid #8884; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
-  button[aria-pressed="true"] { border-color: #7b5cff; background: #7b5cff22; font-weight: 600; }
+  :root { color-scheme: light dark; --a: #6c5ce7; }
+  body { width: 280px; margin: 0; font: 14px system-ui, sans-serif; }
+  header { padding: 18px 16px 14px; color: #fff; background: linear-gradient(135deg, var(--a), #1d1640); }
+  h1 { font: 700 22px Georgia, serif; margin: 0 0 2px; }
+  p { margin: 0; opacity: .85; font-size: 12px; overflow-wrap: anywhere; }
+  main { padding: 6px 14px 12px; }
+  label { display: flex; justify-content: space-between; align-items: center; margin: 10px 2px; }
+  input { appearance: none; width: 34px; height: 20px; margin: 0; border-radius: 20px; background: #8886; cursor: pointer; }
+  input::before { content: ""; display: block; width: 16px; height: 16px; margin: 2px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  input:checked { background: var(--a); }
+  input:checked::before { transform: translateX(14px); }
+  input:disabled { opacity: .4; }
+  #themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button { font: inherit; padding: 12px 4px; border: 2px solid transparent; border-radius: 14px; background: #8881; color: inherit; cursor: pointer; }
+  button:first-child { grid-column: 1 / -1; padding: 8px; }
+  button:hover { background: #8883; }
+  button[aria-pressed="true"] { border-color: var(--a); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
 </style>
-<h1>Season Skins</h1>
-<p id="host"></p>
+<header><h1>Season Skins</h1><p id="host"></p></header>
+<main>
 <label><input type="checkbox" id="siteOnly"> Only for this site</label>
 <div id="themes"></div>
 <label><input type="checkbox" id="effects"> Falling decorations</label>
+</main>
 <script src="themes.js"></script>
 <script src="popup.js"></script>

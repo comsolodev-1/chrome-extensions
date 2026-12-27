@@ -19,6 +19,8 @@ const $ = id => document.getElementById(id);
 
   function render() {
     const active = state.sites[host] ?? state.globalTheme;
+    const colors = { none: "#6c5ce7", dark: "#3d4a8a", christmas: "#b3122b", valentines: "#d6336c", halloween: "#d35400" };
+    document.documentElement.style.setProperty("--a", colors[active] || colors.none);
     $("themes").replaceChildren(...Object.entries(THEMES).map(([key, t]) => {
       const b = document.createElement("button");
       b.textContent = `${t.icon}  ${t.name}`;

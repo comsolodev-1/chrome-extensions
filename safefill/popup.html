@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+:root{color-scheme:light dark;--bg:#f7f9fc;--ink:#14213d;--line:#b9c4d8;--pen:#1746c4;--warn:#a33b00}
+@media(prefers-color-scheme:dark){:root{--bg:#141a27;--ink:#e8edf7;--line:#3b4762;--pen:#8fb0ff;--warn:#ffb27d}}
+body{width:340px;margin:0;padding:14px;background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,sans-serif}
+h1{font:600 20px Georgia,serif;margin:0 0 10px}
+button{font:inherit;padding:7px 12px;border:1px solid var(--pen);border-radius:4px;background:none;color:var(--pen);cursor:pointer}
+button.main{background:var(--pen);color:var(--bg)}
+.row{display:flex;gap:10px;align-items:baseline;border-bottom:1px solid var(--line);padding:6px 0}
+.row span{flex:0 0 105px}
+.row b{color:var(--pen);font-weight:500;overflow-wrap:anywhere}
+.row input:not([type=checkbox]){flex:1;min-width:0;font:inherit;border:0;background:none;color:var(--pen)}
+#msg{color:var(--warn)}
+summary{cursor:pointer;margin-top:14px;font-weight:600}
+</style>
+<h1>SafeFill</h1>
+<button class="main" id="scan">Check this page</button>
+<button id="undo">Undo fill</button>
+<p id="msg" role="status"></p>
+<div id="preview"></div>
+<button class="main" id="fill" hidden>Fill checked fields</button>
+<details><summary>My details (saved on this computer)</summary>
+<div id="profile"></div>
+<p><button id="clear">Erase my details</button></p>
+</details>
+<script src="popup.js"></script>

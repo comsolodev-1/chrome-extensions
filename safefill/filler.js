@@ -82,7 +82,7 @@ window.safeFill ||= (() => {
         if (value) found.push({el, key, value, label: (texts(el)[0] || key).slice(0, 40)});
       }
       return {host: location.host, secure: location.protocol === 'https:',
-        matches: found.map((f, id) => ({id, label: f.label, value: f.value}))};
+        matches: found.map((f, id) => ({id, label: f.label, key: f.key}))};
     },
     fill(ids) {
       if (location.href !== scannedUrl) return 0;

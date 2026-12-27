@@ -2,9 +2,9 @@
   const isTop = window === window.top;
   let style, layer;
 
-  function apply({ globalTheme = "none", sites = {}, effects = true }) {
+  function apply({ globalTheme = "none", sites = {}, effects = true, custom = { color: "#6c5ce7", emoji: "✨" } }) {
     const key = sites[location.hostname] ?? globalTheme;
-    const theme = THEMES[key] || THEMES.none;
+    const theme = key === "custom" ? customTheme(custom) : THEMES[key] || THEMES.none;
     style?.remove();
     layer?.remove();
     // Frames are already inverted along with the parent page.
@@ -17,7 +17,7 @@
       #ss-bar { top: 0; left: 0; right: 0; height: 5px; box-shadow: 0 2px 12px #0004; }
       #ss-fx { inset: 0; overflow: hidden; }`;
     document.documentElement.append(style);
-    if (key === "dark") return;
+    if (key === "dark" || key === "sepia") return;
 
     layer = document.createElement("div");
     layer.setAttribute("aria-hidden", "true");
@@ -26,7 +26,7 @@
 
     if (!effects || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const fx = layer.querySelector("#ss-fx");
-    const rises = key === "valentines";
+    const rises = key === "valentines" || theme.rises;
     for (let i = 0; i < 24; i++) {
       const p = document.createElement("span");
       p.textContent = theme.particles[i % theme.particles.length];

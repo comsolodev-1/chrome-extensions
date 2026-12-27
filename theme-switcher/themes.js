@@ -37,3 +37,33 @@ const THEMES = {
       #ss-bar { background: linear-gradient(90deg,#ff7a00,#2b0a3d,#ff7a00); }`)
   }
 };
+
+// [key, name, icon, color, second color, falling items, rises]
+const season = (name, icon, a, b, particles, rises = false) => ({
+  name, icon, particles, rises, accent: a,
+  css: holiday(a, b, `h1, h2, h3 { color: ${a} !important; }
+    #ss-bar { background: linear-gradient(90deg,${a},${b},${a}); }`)
+});
+[
+  ["newyear", "New Year", "🎆", "#b8860b", "#3a2d8f", "🎉 ✨ 🎊"],
+  ["lunar", "Lunar New Year", "🧧", "#c1121f", "#f2b705", "🧧 🏮 ✨", true],
+  ["stpatrick", "St. Patrick’s", "🍀", "#1b7f3b", "#e0a100", "🍀 🌈 🪙"],
+  ["easter", "Easter", "🐣", "#8e5bd9", "#4fc3a1", "🥚 🐰 🌷"],
+  ["spring", "Spring", "🌷", "#3c8d40", "#f48fb1", "🌼 🦋 🌷"],
+  ["sakura", "Sakura", "🌸", "#c2477f", "#ffb7d5", "🌸"],
+  ["summer", "Summer", "🏖️", "#0077b6", "#ffb703", "☀️ 🍉 🌴"],
+  ["autumn", "Autumn", "🍂", "#a0522d", "#e07a1f", "🍁 🍂"],
+  ["winter", "Winter", "⛄", "#1d6fa5", "#8ecae6", "❄️"],
+  ["rain", "Rainy day", "🌧️", "#3f6485", "#5d7389", "💧"],
+  ["ocean", "Ocean", "🌊", "#00798c", "#0096c7", "🫧 🐠 🐙", true],
+  ["space", "Space", "🚀", "#5a3fc0", "#1b1464", "⭐ 🪐 🚀", true],
+  ["forest", "Forest", "🌲", "#2d6a4f", "#74a57f", "🍃 🍄"],
+  ["neon", "Neon party", "🪩", "#d100d1", "#00c2d1", "✨ 🎵 🪩", true],
+  ["birthday", "Birthday", "🎂", "#e0447c", "#4895ef", "🎈 🎂 🎁", true]
+].forEach(([key, name, icon, a, b, items, rises]) =>
+  THEMES[key] = season(name, icon, a, b, items.split(" "), rises));
+
+THEMES.sepia = { name: "Sepia reading", icon: "📜", accent: "#8a6d3b", particles: [],
+  css: "html { filter: sepia(0.55) !important; }" };
+
+const customTheme = c => season("My theme", "🎨", c.color, c.color, [c.emoji || "✨"]);

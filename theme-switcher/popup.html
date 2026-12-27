@@ -19,11 +19,15 @@
   button:hover { background: #8883; }
   button[aria-pressed="true"] { border-color: var(--a); font-weight: 600; }
   :focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+  input[type=color], input[type=text] { appearance: auto; width: 56px; height: 28px; border-radius: 6px; background: transparent; text-align: center; }
+  input[type=color]::before, input[type=text]::before { content: none; }
 </style>
 <header><h1>Season Skins</h1><p id="host"></p></header>
 <main>
 <label><input type="checkbox" id="siteOnly"> Only for this site</label>
 <div id="themes"></div>
+<label>My theme color <input type="color" id="color"></label>
+<label>My theme emoji <input type="text" id="emoji" maxlength="4"></label>
 <label><input type="checkbox" id="effects"> Falling decorations</label>
 </main>
 <script src="themes.js"></script>

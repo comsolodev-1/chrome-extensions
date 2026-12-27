@@ -3,18 +3,23 @@
 <style>
 :root{color-scheme:light dark;--bg:#f7f9fc;--fg:#14213d;--mute:#5b6478;--line:#d9dfea;--fail:#c62f3b;--warn:#a86500;--pass:#137a52}
 @media(prefers-color-scheme:dark){:root{--bg:#101a30;--fg:#eef2fb;--mute:#a6b0c6;--line:#2b3857;--fail:#ff7b84;--warn:#f0b04d;--pass:#55d39c}}
-body{width:380px;margin:0;padding:16px;background:var(--bg);color:var(--fg);font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+body{width:440px;min-height:480px;margin:0;padding:14px;background:var(--bg);color:var(--fg);font:13px/1.45 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
 header{display:flex;gap:14px;align-items:center}
 #score{font:700 44px/1 Georgia,serif}
-#url{color:var(--mute);word-break:break-all;font-size:11px}
-ul{list-style:none;margin:12px 0;padding:0}
-li{border-top:1px solid var(--line);padding:8px 0 8px 10px;border-left:4px solid var(--c)}
-li b{display:block}
-li span{color:var(--mute);overflow-wrap:anywhere}
+small,.m{color:var(--mute)}
+nav{display:flex;gap:4px;margin:12px 0;border-bottom:1px solid var(--line)}
+button{font:inherit;padding:6px 9px;border:1px solid var(--line);background:none;color:inherit;border-radius:4px;cursor:pointer}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0}
+nav button[aria-selected=true]{border-color:var(--fg);font-weight:700}
+.item{border-left:4px solid var(--c);border-bottom:1px solid var(--line);padding:7px 0 7px 10px}
 .fail{--c:var(--fail)}.warn{--c:var(--warn)}.pass{--c:var(--pass)}
-button{font:inherit;padding:7px 12px;border:1px solid var(--line);background:none;color:inherit;border-radius:4px;cursor:pointer}
+pre{white-space:pre-wrap;border:1px solid var(--line);padding:6px;margin:6px 0;font-size:11px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:4px;border-bottom:1px solid var(--line)}
+h3{font-size:13px;margin:14px 0 6px}
+footer{display:flex;gap:6px;margin-top:12px}
 </style>
-<header><div id="score">…</div><div><b id="sum">Checking page</b><div id="url"></div></div></header>
-<ul id="list"></ul>
-<button id="copy" hidden>Copy report</button>
+<header><div id="score">…</div><div><b id="sum">Auditing page</b><br><small id="cats"></small></div></header>
+<nav id="nav"></nav>
+<main id="view"></main>
+<footer><button id="copy">Copy report</button><button id="json">Download JSON</button></footer>
 <script src="popup.js"></script>

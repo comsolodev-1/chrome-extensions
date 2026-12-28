@@ -244,7 +244,7 @@ function aiView(v, d, checks, run) {
     const b = el("button", name); b.onclick = () => start(name, b, task); buttons.append(b);
   }
   ask.onclick = () => q.value.trim() && start("Follow-up", ask, "Answer this: " + q.value + "\nPrevious reports: " + JSON.stringify(aiResult).slice(0, 8000));
-  v.append(key, model, buttons, el("p", "Page content, and a screenshot for Visual review, are sent to Google. Keep this popup open while it works.", "m"), q, ask, out);
+  v.append(key, keyLink("Get a Gemini API key", "https://aistudio.google.com/apikey"), model, buttons, el("p", "Page content, and a screenshot for Visual review, are sent to Google. Keep this popup open while it works.", "m"), q, ask, out);
   render();
 }
 
@@ -256,7 +256,7 @@ function pageSpeedView(v, d) {
   const tone = s => s >= .9 ? "pass" : s >= .5 ? "warn" : "fail";
   const render = () => {
     if (!psi) return;
-    out.replaceChildren(el("h3", `Lab scores (${psi.strategy})`), table(psi.scores), el("h3", "Real visitors, last 28 days"),
+    out.replaceChildren(el("h3", `Lab scores (${psi.strategy})`), rings(psi.scores), el("h3", "Real visitors, last 28 days"),
       psi.field.length ? table(psi.field) : el("p", "Google has no field data for this page.", "m"), el("h3", "Lab metrics"), table(psi.metrics), el("h3", "Problems to fix"));
     for (const a of psi.issues) {
       const box = el("div", "", "item " + tone(a.score));
@@ -297,8 +297,41 @@ function pageSpeedView(v, d) {
     } catch (e) { out.replaceChildren(el("p", e.message)); }
     go.disabled = false; go.textContent = "Run PageSpeed test";
   };
-  v.append(key, mode, go, el("p", "Works on public pages only. The address is sent to Google.", "m"), out);
+  v.append(key, keyLink("Get a PageSpeed API key", "https://developers.google.com/speed/docs/insights/v5/get-started"), mode, go, el("p", "Works on public pages only. The address is sent to Google.", "m"), out);
   render();
+}
+
+function keyLink(text, url) {
+  const a = el("a", text); a.href = url; a.target = "_blank";
+  const p = el("p"); p.append(a); return p;
+}
+
+function rings(scores) {
+  const row = el("div", "", "rings");
+  for (const [name, n] of scores) {
+    const box = el("div"), ring = el("div", "", "ring"), inner = el("b", String(n));
+    ring.style.background = `conic-gradient(var(--${n >= 90 ? "pass" : n >= 50 ? "warn" : "fail"}) ${Number(n) || 0}%, var(--line) 0)`;
+    ring.append(inner); box.append(ring, el("small", name)); row.append(box);
+  }
+  return row;
+}
+
+// Builds a standalone visual report; every page value is escaped
+function report(d, total, checks, kw) {
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const card = (cls, title, note, extra = "") => `<div class="c ${cls}"><b>${esc(title)}</b><p>${esc(note)}</p>${extra ? `<pre>${esc(extra)}</pre>` : ""}</div>`;
+  const tbl = rows => `<table>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`;
+  const cats = ["Content", "Technical", "Social", "Speed"].map(n => [n, score(checks.filter(c => c.cat === n))]);
+  const ringHtml = rings([["Overall", total], ...cats]).outerHTML;
+  const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("") +
+    "body{width:auto;max-width:760px;margin:auto;padding:24px}.c{border-left:4px solid var(--c);border-bottom:1px solid var(--line);padding:8px 12px}";
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SEO report</title><style>${css}</style>
+<h1>SEO report</h1><p>${esc(d.url)} · ${new Date().toLocaleDateString()}</p>${ringHtml}
+<h2>Fixes</h2>${[...checks].filter(c => c.status !== "pass").map(c => card(c.status, c.name, c.note, c.fix)).join("")}
+<h2>Passed</h2>${checks.filter(c => c.status === "pass").map(c => card("pass", c.name, c.note)).join("")}
+<h2>Keywords</h2>${tbl([["Phrase", "Uses", "Density", "Found in"], ...kw.flat().map(x => [x.k, x.c, x.density + "%", x.in])])}
+${psi ? `<h2>PageSpeed (${esc(psi.strategy)})</h2>${rings(psi.scores).outerHTML}${tbl(psi.metrics)}${psi.issues.map(a => card("warn", a.title, a.help)).join("")}` : ""}
+${Object.entries(aiResult).map(([n, r]) => `<h2>${esc(n)}</h2><pre>${esc(r.text)}</pre>`).join("")}`;
 }
 
 const $ = id => document.getElementById(id);
@@ -369,9 +402,9 @@ const score = list => Math.round(100 * list.reduce((n, c) => n + { pass: 1, warn
     navigator.clipboard.writeText(`SEO report: ${d.url}\nScore: ${total}/100\n\n` + checks.map(c => `[${c.status}] ${c.name}: ${c.note}`).join("\n"));
     $("copy").textContent = "Copied";
   };
-  $("json").onclick = () => {
+  $("report").onclick = () => {
     const a = el("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ url: d.url, score: total, checks, keywords: kw, ai: aiResult, pagespeed: psi }, null, 2)], { type: "application/json" }));
-    a.download = "seo-report.json"; a.click();
+    a.href = URL.createObjectURL(new Blob([report(d, total, checks, kw)], { type: "text/html" }));
+    a.download = "seo-report.html"; a.click();
   };
 })();

@@ -19,9 +19,13 @@ h3{font-size:13px;margin:14px 0 6px}
 footer{display:flex;gap:6px;margin-top:12px}
 input,select{font:inherit;padding:6px;margin:0 4px 6px 0;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--fg);max-width:100%}
 input{width:96%}
+.rings{display:flex;flex-wrap:wrap;gap:12px;text-align:center}.rings>div{width:88px}
+.ring{width:64px;height:64px;margin:auto;border-radius:50%;display:grid;place-items:center}
+.ring b{width:50px;height:50px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:17px}
+a{color:inherit}
 </style>
 <header><div id="score">…</div><div><b id="sum">Auditing page</b><br><small id="cats"></small></div></header>
 <nav id="nav"></nav>
 <main id="view"></main>
-<footer><button id="copy">Copy report</button><button id="json">Download JSON</button></footer>
+<footer><button id="copy">Copy report</button><button id="report">Download report</button></footer>
 <script src="popup.js"></script>

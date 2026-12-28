@@ -297,13 +297,14 @@ function draw(v, ctx, r) {
   ctx.checks = grade(ctx.d); ctx.kw = keywords(ctx.d);
   const total = score(ctx.checks), store = "plan:" + ctx.d.url.split("#")[0], view = $("view"), key = $("key");
   let result = JSON.parse(localStorage.getItem(store) || "null");
-  $("score").replaceChildren(rings([["Page score", total]]));
+  $("score").replaceChildren(rings([["SEO score", total]]));
   $("sum").textContent = verdict(total);
   $("url").textContent = new URL(ctx.d.url).hostname;
   key.value = localStorage.getItem("gkey") || "";
   $("pskey").value = localStorage.getItem("pskey") || "";
   $("setup").open = !key.value;
   draw(view, ctx, result);
+  $("report").hidden = !result;
 
   $("go").onclick = async () => {
     const k = key.value.trim();
@@ -316,6 +317,7 @@ function draw(v, ctx, r) {
       result = await audit(ctx, k, ps, t => $("go").textContent = t);
       localStorage.setItem(store, JSON.stringify(result));
       draw(view, ctx, result);
+      $("report").hidden = false;
     } catch (e) { view.prepend(el("p", e.message)); }
     $("go").disabled = false; $("go").textContent = "Run full audit";
   };
@@ -324,6 +326,9 @@ function draw(v, ctx, r) {
     const page = document.implementation.createHTMLDocument("SEO report");
     const meta = page.createElement("meta"); meta.setAttribute("charset", "utf-8"); page.head.prepend(meta);
     page.head.append(document.querySelector("style").cloneNode(true));
+    const view2 = page.createElement("meta"); view2.name = "viewport"; view2.content = "width=device-width, initial-scale=1";
+    const fit = el("style", "body{width:auto;min-height:0;max-width:720px;margin:auto;padding:20px}");
+    page.head.append(view2, fit);
     const body = el("div"); draw(body, ctx, result);
     body.querySelectorAll("button").forEach(b => b.remove());
     body.querySelectorAll("details.item").forEach(x => x.setAttribute("open", ""));

@@ -5,7 +5,6 @@
 @media(prefers-color-scheme:dark){:root{--bg:#101a30;--fg:#eef2fb;--mute:#a6b0c6;--line:#2b3857;--fail:#ff7b84;--warn:#f0b04d;--pass:#55d39c}}
 body{width:440px;min-height:480px;margin:0;padding:14px;background:var(--bg);color:var(--fg);font:13px/1.45 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
 header{display:flex;gap:14px;align-items:center}
-#score{font:700 44px/1 Georgia,serif}
 small,.m{color:var(--mute)}
 nav{display:flex;gap:4px;margin:12px 0;border-bottom:1px solid var(--line)}
 button{font:inherit;padding:6px 9px;border:1px solid var(--line);background:none;color:inherit;border-radius:4px;cursor:pointer}
@@ -28,16 +27,16 @@ summary{cursor:pointer;padding:4px 0}
 .tag{display:inline-block;min-width:62px;margin-right:8px;font-size:11px;font-weight:700;color:var(--c)}
 nav{position:sticky;top:0;background:var(--bg);flex-wrap:wrap}
 .rings{justify-content:space-between;margin:8px 0}
-#go{width:100%;margin:12px 0;padding:10px;font-weight:700;background:var(--fg);color:var(--bg)}body{max-width:720px}
+#go{width:100%;margin:12px 0;padding:10px;font-weight:700;background:var(--fg);color:var(--bg)}header{margin-bottom:4px}header b{font-size:18px}label{display:flex;justify-content:space-between;margin:8px 0 4px}input{box-sizing:border-box;width:100%;margin:0}[hidden]{display:none}
 </style>
 <header><div id="score"></div><div><b id="sum">Checking page</b><br><small id="url"></small></div></header>
 <button id="go">Run full audit</button>
 <details id="setup"><summary>API keys</summary>
-<input id="key" type="password" placeholder="Gemini API key">
-<a href="https://aistudio.google.com/apikey" target="_blank">Get a Gemini key</a>
-<input id="pskey" type="password" placeholder="PageSpeed API key">
-<a href="https://developers.google.com/speed/docs/insights/v5/get-started" target="_blank">Get a PageSpeed key</a>
+<label for="key"><span>Gemini (required)</span><a href="https://aistudio.google.com/apikey" target="_blank">Get key</a></label>
+<input id="key" type="password" placeholder="Paste Gemini API key">
+<label for="pskey"><span>PageSpeed (optional)</span><a href="https://developers.google.com/speed/docs/insights/v5/get-started" target="_blank">Get key</a></label>
+<input id="pskey" type="password" placeholder="Paste PageSpeed API key">
 <p class="m">An audit sends page text, a screenshot and the address to Google. Keep this popup open while it runs.</p></details>
 <main id="view"></main>
-<p><button id="report">Download report</button></p>
+<p><button id="report" hidden>Download report</button></p>
 <script src="popup.js"></script>

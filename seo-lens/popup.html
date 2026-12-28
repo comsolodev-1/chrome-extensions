@@ -28,6 +28,7 @@ summary{cursor:pointer;padding:4px 0}
 nav{position:sticky;top:0;background:var(--bg);flex-wrap:wrap}
 .rings{justify-content:space-between;margin:8px 0}
 #go{width:100%;margin:12px 0;padding:10px;font-weight:700;background:var(--fg);color:var(--bg)}header{margin-bottom:4px}header b{font-size:18px}label{display:flex;justify-content:space-between;margin:8px 0 4px}input{box-sizing:border-box;width:100%;margin:0}[hidden]{display:none}
+.wrap{display:flex;gap:6px}.wrap input{flex:1}.saved{display:flex;justify-content:space-between;align-items:center}
 </style>
 <header><div id="score"></div><div><b id="sum">Checking page</b><br><small id="url"></small></div></header>
 <button id="go">Run full audit</button>
@@ -36,6 +37,7 @@ nav{position:sticky;top:0;background:var(--bg);flex-wrap:wrap}
 <input id="key" type="password" placeholder="Paste Gemini API key">
 <label for="pskey"><span>PageSpeed (optional)</span><a href="https://developers.google.com/speed/docs/insights/v5/get-started" target="_blank">Get key</a></label>
 <input id="pskey" type="password" placeholder="Paste PageSpeed API key">
+<p class="m">Saved keys are never shown again. They stay unencrypted in this browser.</p>
 <p class="m">An audit sends page text, a screenshot and the address to Google. Keep this popup open while it runs.</p></details>
 <main id="view"></main>
 <p><button id="report" hidden>Download report</button></p>

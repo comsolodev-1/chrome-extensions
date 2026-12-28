@@ -5,12 +5,12 @@
   function apply({ globalTheme = "none", sites = {}, effects = true, custom = { color: "#6c5ce7", emoji: "✨" } }) {
     const key = sites[location.hostname] ?? globalTheme;
     const theme = key === "custom" ? customTheme(custom) : THEMES[key] || THEMES.none;
-    style?.remove();
-    layer?.remove();
+    document.querySelectorAll("#ss-style, #ss-layer").forEach(el => el.remove());
     // Frames are already inverted along with the parent page.
     if (!isTop || key === "none") return;
 
     style = document.createElement("style");
+    style.id = "ss-style";
     style.textContent = theme.css + `
       #ss-tint, #ss-bar, #ss-fx { position: fixed; pointer-events: none; z-index: 2147483647; }
       #ss-tint { inset: 0; opacity: .4; }
@@ -20,6 +20,7 @@
     if (key === "dark" || key === "sepia") return;
 
     layer = document.createElement("div");
+    layer.id = "ss-layer";
     layer.setAttribute("aria-hidden", "true");
     layer.innerHTML = '<div id="ss-tint"></div><div id="ss-bar"></div><div id="ss-fx"></div>';
     document.documentElement.append(layer);

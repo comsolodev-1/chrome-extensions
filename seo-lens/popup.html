@@ -28,9 +28,16 @@ summary{cursor:pointer;padding:4px 0}
 .tag{display:inline-block;min-width:62px;margin-right:8px;font-size:11px;font-weight:700;color:var(--c)}
 nav{position:sticky;top:0;background:var(--bg);flex-wrap:wrap}
 .rings{justify-content:space-between;margin:8px 0}
+#go{width:100%;margin:12px 0;padding:10px;font-weight:700;background:var(--fg);color:var(--bg)}body{max-width:720px}
 </style>
-<header><div id="score">…</div><div><b id="sum">Auditing page</b><br><small id="cats"></small></div></header>
-<nav id="nav"></nav>
+<header><div id="score"></div><div><b id="sum">Checking page</b><br><small id="url"></small></div></header>
+<button id="go">Run full audit</button>
+<details id="setup"><summary>API keys</summary>
+<input id="key" type="password" placeholder="Gemini API key">
+<a href="https://aistudio.google.com/apikey" target="_blank">Get a Gemini key</a>
+<input id="pskey" type="password" placeholder="PageSpeed API key">
+<a href="https://developers.google.com/speed/docs/insights/v5/get-started" target="_blank">Get a PageSpeed key</a>
+<p class="m">An audit sends page text, a screenshot and the address to Google. Keep this popup open while it runs.</p></details>
 <main id="view"></main>
-<footer><button id="copy">Copy report</button><button id="report">Download report</button></footer>
+<p><button id="report">Download report</button></p>
 <script src="popup.js"></script>

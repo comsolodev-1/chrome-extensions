@@ -214,6 +214,30 @@ function issue(c, open) {
   return box;
 }
 
+// The report has its own calm, light style, separate from the popup
+const REPORT_CSS = `
+:root{color-scheme:light;--bg:#fff;--fg:#2b2f36;--mute:#646b76;--line:#e3e6ea;--fail:#b4443c;--warn:#93660f;--pass:#2f7a55}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:760px;padding:32px 16px;background:#f5f6f8;color:var(--fg);font:15px/1.6 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:22px;margin:0}
+h3{font-size:16px;margin:24px 0 8px}
+body>p{color:var(--mute);margin:2px 0 16px;font-size:13px}
+.rings{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px 8px}
+.ring{width:52px;height:52px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center}
+.ring b{width:42px;height:42px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:15px}
+.rings small{display:block;font-size:11px;line-height:1.3;color:var(--mute)}
+#view>.rings{display:none}
+#view>p{margin:12px 0 0}
+.m{color:var(--mute)}
+.badge{display:inline-block;margin:16px 6px 0 0;padding:2px 10px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--mute);font-size:12px}
+.item{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:10px;break-inside:avoid}
+summary{list-style:none}summary::-webkit-details-marker{display:none}
+.tag{display:inline-block;margin-right:10px;font-size:12px;font-weight:600;color:var(--c)}
+.fail{--c:var(--fail)}.warn{--c:var(--warn)}.pass{--c:var(--pass)}
+.item p{margin:6px 0 0;color:var(--mute)}
+pre{white-space:pre-wrap;background:#f5f6f8;border-radius:6px;padding:10px 12px;margin:10px 0 0;font:12px/1.5 Consolas,monospace}
+a{color:#2c5c9a}`;
+
 const $ = id => document.getElementById(id);
 const el = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), { textContent: text, className: cls });
 const table = rows => { const t = el("table"); for (const r of rows) { const tr = el("tr"); r.forEach(c => tr.append(el("td", c))); t.append(tr); } return t; };
@@ -389,10 +413,8 @@ function draw(v, ctx, r) {
   $("report").onclick = () => {
     const page = document.implementation.createHTMLDocument("SEO report");
     const meta = page.createElement("meta"); meta.setAttribute("charset", "utf-8"); page.head.prepend(meta);
-    page.head.append(document.querySelector("style").cloneNode(true));
     const view2 = page.createElement("meta"); view2.name = "viewport"; view2.content = "width=device-width, initial-scale=1";
-    const fit = el("style", "body{width:auto;min-height:0;max-width:1100px;margin:auto;padding:20px}.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px;align-items:start}.plan .item{margin:0;min-width:0}#view>.rings{display:none}");
-    page.head.append(view2, fit);
+    page.head.append(view2, el("style", REPORT_CSS));
     const body = el("div"); draw(body, ctx, result);
     body.querySelectorAll("button").forEach(b => b.remove());
     body.querySelectorAll("details.item").forEach(x => x.setAttribute("open", ""));

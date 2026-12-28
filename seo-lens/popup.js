@@ -236,7 +236,9 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 .fail{--c:var(--fail)}.warn{--c:var(--warn)}.pass{--c:var(--pass)}
 .item p{margin:6px 0 0;color:var(--mute)}
 pre{white-space:pre-wrap;background:#f5f6f8;border-radius:6px;padding:10px 12px;margin:10px 0 0;font:12px/1.5 Consolas,monospace}
-a{color:#2c5c9a}`;
+a{color:#2c5c9a}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}td{text-align:left;vertical-align:top;padding:5px 8px 5px 0;border-top:1px solid var(--line)}
+.local .item{break-inside:auto}.local .rings{margin-bottom:10px}`;
 
 const $ = id => document.getElementById(id);
 const el = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), { textContent: text, className: cls });
@@ -357,6 +359,25 @@ function planItem(p, i) {
   return box;
 }
 
+// Local analysis: needs no API, only what was read from the page
+function analysis({ d, checks, kw }) {
+  const box = el("div", "", "local");
+  const section = (title, ...body) => { const s = el("div", "", "item"); s.append(el("b", title), ...body); box.append(s); };
+  box.append(el("h3", "Page analysis"), rings(["Content", "Technical", "Social", "Speed"].map(n => [n, score(checks.filter(c => c.cat === n))])));
+  section("Search result preview", el("p", d.url), el("p", d.title || "No title"), el("p", d.desc || "No description, so the search engine will pick its own text."));
+  const phrases = kw.flat().slice(0, 12);
+  section("What the page seems to be about", phrases.length
+    ? table([["Phrase", "Uses", "Also found in"], ...phrases.map(x => [x.k, x.c, x.in])])
+    : el("p", "No repeated phrases, so the topic is unclear from the text."));
+  const n = d.words.length;
+  section("Page facts", table([["Words", n], ["Reading time", `${Math.max(1, Math.round(n / 200))} min`], ["Headings", d.headings.length],
+    ["Images without alt text", `${d.noAlt.length} of ${d.imgs}`], ["Internal links", d.internal.length], ["External links", d.external],
+    ["Requests", d.requests], ["Largest paint", d.lcp ? `${Math.round(d.lcp)} ms` : "not measured"], ["Server response", `${Math.round(d.ttfb)} ms`]]));
+  section("Heading outline", d.headings.length ? table(d.headings.slice(0, 40).map(([level, text]) => [`H${level}`, text || "(empty)"])) : el("p", "No headings found."));
+  section("All checks", table(checks.map(c => [label[c.status], c.name, c.note])));
+  return box;
+}
+
 // One output: scores, verdict, plan and one rewrite
 function draw(v, ctx, r) {
   v.replaceChildren();
@@ -374,6 +395,7 @@ function draw(v, ctx, r) {
     v.append(el("h3", "Suggested title, description and H1"), el("pre", `${r.rewrite.title}\n${r.rewrite.description}\n${r.rewrite.h1}`), b);
   }
   for (const s of r.sources) { const x = el("a", s.title || s.uri); x.href = s.uri; x.target = "_blank"; v.append(el("div"), x); }
+  if (r.noAi || !r.psi) v.append(analysis(ctx));
   if (r.skipped.length) v.append(el("p", "Not included: " + r.skipped.join(" · "), "m"));
 }
 

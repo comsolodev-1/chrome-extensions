@@ -12,47 +12,74 @@ const $ = id => document.getElementById(id);
 
   const state = { globalTheme: "none", sites: {}, effects: true, custom: { color: "#6c5ce7", emoji: "✨" },
     ...(await chrome.storage.local.get(null)) };
-  $("host").textContent = host || "Chrome blocks themes on this page. Open a website to see them.";
-  $("siteOnly").checked = host in state.sites;
-  $("siteOnly").disabled = !host;
-  $("effects").checked = state.effects;
-
   const save = () => chrome.storage.local.set(state);
+  const current = () => state.sites[host] ?? state.globalTheme;
 
-  function render() {
-    const active = state.sites[host] ?? state.globalTheme;
-    const colors = { none: "#6c5ce7", dark: "#3d4a8a", christmas: "#b3122b", valentines: "#d6336c", halloween: "#d35400" };
-    document.documentElement.style.setProperty("--a", active === "custom" ? state.custom.color : THEMES[active]?.accent || colors[active] || colors.none);
-    $("themes").replaceChildren(...Object.entries({ ...THEMES, custom: customTheme(state.custom) }).map(([key, t]) => {
-      const b = document.createElement("button");
-      b.textContent = `${t.icon}  ${t.name}`;
-      b.setAttribute("aria-pressed", key === active);
-      b.onclick = () => {
-        if ($("siteOnly").checked) state.sites[host] = key;
-        else { state.globalTheme = key; delete state.sites[host]; }
-        save();
-        render();
-      };
-      return b;
-    }));
+  function choose(key) {
+    if (host in state.sites) state.sites[host] = key;
+    else state.globalTheme = key;
+    save();
+    render();
   }
 
-  $("siteOnly").onchange = e => {
-    if (e.target.checked) state.sites[host] = state.sites[host] ?? state.globalTheme;
-    else delete state.sites[host];
+  function render() {
+    const active = current();
+    const all = { ...THEMES, custom: customTheme(state.custom) };
+    const theme = all[active] || all.none;
+    const siteOnly = host in state.sites;
+    const accent = active === "custom" ? state.custom.color : theme.accent
+      || { christmas: "#b3122b", valentines: "#d6336c", halloween: "#d35400", dark: "#3d4a8a" }[active] || "#6c5ce7";
+    document.documentElement.style.setProperty("--a", accent);
+    $("now").textContent = !host ? "Themes can’t run on this page. Open a website."
+      : active === "none" ? `No theme on ${siteOnly ? host : "your sites"}. Pick one below.`
+      : `${theme.icon} ${theme.name} is on for ${siteOnly ? host : "all sites"}`;
+    $("all").setAttribute("aria-pressed", !siteOnly);
+    $("site").setAttribute("aria-pressed", siteOnly);
+    $("site").disabled = !host;
+    $("effects").disabled = !theme.particles.length;
+
+    const q = $("search").value.trim().toLowerCase();
+    $("themes").replaceChildren(...Object.entries(all)
+      .filter(([, t]) => t.name.toLowerCase().includes(q))
+      .map(([key, t]) => {
+        const b = document.createElement("button");
+        const icon = document.createElement("span");
+        icon.textContent = t.icon;
+        b.append(icon, t.name);
+        b.setAttribute("aria-pressed", key === active);
+        b.onclick = () => choose(key);
+        return b;
+      }));
+  }
+
+  $("all").onclick = () => {
+    if (!(host in state.sites)) return;
+    state.globalTheme = current();
+    delete state.sites[host];
     save();
     render();
   };
+  $("site").onclick = () => { state.sites[host] = current(); save(); render(); };
+  const show = make => {
+    $("make").hidden = !make;
+    $("pick").hidden = make;
+    $("tabMake").setAttribute("aria-pressed", make);
+    $("tabPick").setAttribute("aria-pressed", !make);
+  };
+  $("tabPick").onclick = () => show(false);
+  $("tabMake").onclick = () => show(true);
+  show(false);
+  $("search").oninput = render;
+  $("effects").checked = state.effects;
   $("effects").onchange = e => { state.effects = e.target.checked; save(); };
+  $("keyBox").open = !state.apiKey;
+
   for (const id of ["color", "emoji"]) {
     $(id).value = state.custom[id];
     $(id).onchange = e => {
       state.custom[id] = e.target.value;
       if (id === "color") delete state.custom.color2;
-      if ($("siteOnly").checked) state.sites[host] = "custom";
-      else { state.globalTheme = "custom"; delete state.sites[host]; }
-      save();
-      render();
+      choose("custom");
     };
   }
   $("apiKey").value = state.apiKey || "";
@@ -81,12 +108,9 @@ const $ = id => document.getElementById(id);
       const hex = /^#[0-9a-f]{6}$/i;
       if (!hex.test(t.color) || !hex.test(t.color2)) throw new Error("Gemini sent invalid colors. Try again.");
       state.custom = { color: t.color, color2: t.color2, emoji: [].concat(t.emoji).slice(0, 5).join(" "), rises: t.rises === true };
-      if ($("siteOnly").checked) state.sites[host] = "custom";
-      else { state.globalTheme = "custom"; delete state.sites[host]; }
-      await save();
+      choose("custom");
       $("color").value = state.custom.color;
       $("emoji").value = state.custom.emoji;
-      render();
       say("Theme applied.");
     } catch (err) {
       say(`Could not create the theme: ${err.message}`);

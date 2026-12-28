@@ -301,6 +301,24 @@ function pageSpeedView(v, d) {
   render();
 }
 
+const rank = { Indexing: 1, "robots.txt": 2, HTTPS: 3, Title: 4, "Content without JavaScript": 5, "Meta description": 6, H1: 7, "Mobile viewport": 8 };
+const order = list => [...list].sort((a, b) => (a.status === "fail" ? 0 : 1) - (b.status === "fail" ? 0 : 1) || (rank[a.name] || 9) - (rank[b.name] || 9));
+const label = { fail: "Fix now", warn: "Improve", pass: "Passed" };
+const verdict = n => n >= 90 ? "Great shape" : n >= 70 ? "Good, with room to improve" : n >= 50 ? "Needs work" : "Serious problems";
+
+function issue(c, open) {
+  const box = el("details", "", "item " + c.status), head = el("summary");
+  box.open = open;
+  head.append(el("span", label[c.status], "tag"), el("b", c.name));
+  box.append(head, el("p", c.note));
+  if (c.fix) {
+    const b = el("button", "Copy fix");
+    b.onclick = () => { navigator.clipboard.writeText(c.fix); b.textContent = "Copied"; };
+    box.append(el("pre", c.fix), b);
+  }
+  return box;
+}
+
 function keyLink(text, url) {
   const a = el("a", text); a.href = url; a.target = "_blank";
   const p = el("p"); p.append(a); return p;
@@ -319,19 +337,21 @@ function rings(scores) {
 // Builds a standalone visual report; every page value is escaped
 function report(d, total, checks, kw) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const card = (cls, title, note, extra = "") => `<div class="c ${cls}"><b>${esc(title)}</b><p>${esc(note)}</p>${extra ? `<pre>${esc(extra)}</pre>` : ""}</div>`;
+  const card = c => `<details class="item ${c.status}"${c.status === "fail" ? " open" : ""}><summary><span class="tag">${label[c.status]}</span><b>${esc(c.name)}</b></summary><p>${esc(c.note)}</p>${c.fix ? `<pre>${esc(c.fix)}</pre>` : ""}</details>`;
   const tbl = rows => `<table>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`;
-  const cats = ["Content", "Technical", "Social", "Speed"].map(n => [n, score(checks.filter(c => c.cat === n))]);
-  const ringHtml = rings([["Overall", total], ...cats]).outerHTML;
+  const sec = (title, body) => `<details class="sec"><summary><h2>${esc(title)}</h2></summary>${body}</details>`;
+  const todo = order(checks.filter(c => c.status !== "pass"));
+  const ringHtml = rings(["Content", "Technical", "Social", "Speed"].map(n => [n, score(checks.filter(c => c.cat === n))])).outerHTML;
   const css = [...document.querySelectorAll("style")].map(s => s.textContent).join("") +
-    "body{width:auto;max-width:760px;margin:auto;padding:24px}.c{border-left:4px solid var(--c);border-bottom:1px solid var(--line);padding:8px 12px}";
-  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SEO report</title><style>${css}</style>
-<h1>SEO report</h1><p>${esc(d.url)} · ${new Date().toLocaleDateString()}</p>${ringHtml}
-<h2>Fixes</h2>${[...checks].filter(c => c.status !== "pass").map(c => card(c.status, c.name, c.note, c.fix)).join("")}
-<h2>Passed</h2>${checks.filter(c => c.status === "pass").map(c => card("pass", c.name, c.note)).join("")}
-<h2>Keywords</h2>${tbl([["Phrase", "Uses", "Density", "Found in"], ...kw.flat().map(x => [x.k, x.c, x.density + "%", x.in])])}
-${psi ? `<h2>PageSpeed (${esc(psi.strategy)})</h2>${rings(psi.scores).outerHTML}${tbl(psi.metrics)}${psi.issues.map(a => card("warn", a.title, a.help)).join("")}` : ""}
-${Object.entries(aiResult).map(([n, r]) => `<h2>${esc(n)}</h2><pre>${esc(r.text)}</pre>`).join("")}`;
+    "body{width:auto;max-width:720px;margin:auto;padding:32px 20px;font-size:15px}.hero{display:flex;gap:24px;align-items:center;margin-bottom:24px}h1{font:700 30px Georgia,serif;margin:0}h2{display:inline;font-size:18px}.sec{margin-top:20px}";
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SEO report</title><style>${css}</style>
+<div class="hero">${rings([["Overall", total]]).outerHTML}<div><h1>${verdict(total)}</h1><div>${esc(d.url)}</div><small>${new Date().toLocaleDateString()} · ${todo.length} to fix, ${checks.length - todo.length} passed</small></div></div>
+${ringHtml}<h2>${todo.length ? "Fix these first" : "Nothing to fix"}</h2>${todo.slice(0, 3).map(card).join("")}
+${todo.length > 3 ? sec(`Other improvements (${todo.length - 3})`, todo.slice(3).map(card).join("")) : ""}
+${psi ? sec(`PageSpeed (${psi.strategy})`, rings(psi.scores).outerHTML + tbl(psi.metrics) + psi.issues.map(a => `<p><b>${esc(a.title)}</b><br>${esc(a.help)}</p>`).join("")) : ""}
+${Object.entries(aiResult).map(([n, r]) => sec("AI: " + n, `<pre>${esc(r.text)}</pre>`)).join("")}
+${sec("Keywords", tbl([["Phrase", "Uses", "Density", "Found in"], ...kw.flat().map(x => [x.k, x.c, x.density + "%", x.in])]))}
+${sec("Passed checks", checks.filter(c => c.status === "pass").map(card).join(""))}`;
 }
 
 const $ = id => document.getElementById(id);
@@ -355,22 +375,21 @@ const score = list => Math.round(100 * list.reduce((n, c) => n + { pass: 1, warn
   localStorage.setItem(key, total);
   $("score").textContent = total;
   $("score").style.color = `var(--${total >= 80 ? "pass" : total >= 50 ? "warn" : "fail"})`;
-  $("sum").textContent = `${checks.filter(c => c.status !== "pass").length} issues found` + (last ? `, ${total - last >= 0 ? "+" : ""}${total - last} since last audit` : "");
-  $("cats").textContent = ["Content", "Technical", "Social", "Speed"].map(n => `${n} ${score(checks.filter(c => c.cat === n))}`).join(" | ");
+  $("sum").textContent = `${verdict(total)} · ${checks.filter(c => c.status !== "pass").length} to fix` + (last ? `, ${total - last >= 0 ? "+" : ""}${total - last} since last audit` : "");
+  $("cats").textContent = new URL(d.url).hostname;
 
   const views = {
     PageSpeed: v => pageSpeedView(v, d),
     AI: v => aiView(v, d, checks, run),
-    Fixes: v => [...checks].sort((a, b) => ["fail", "warn", "pass"].indexOf(a.status) - ["fail", "warn", "pass"].indexOf(b.status)).forEach(c => {
-      const box = el("div", "", "item " + c.status);
-      box.append(el("b", `${c.name} (${c.status})`), el("div", c.note, "m"));
-      if (c.fix) {
-        const b = el("button", "Copy fix");
-        b.onclick = () => { navigator.clipboard.writeText(c.fix); b.textContent = "Copied"; };
-        box.append(el("pre", c.fix), b);
-      }
-      v.append(box);
-    }),
+    Overview: v => {
+      v.append(rings(["Content", "Technical", "Social", "Speed"].map(n => [n, score(checks.filter(c => c.cat === n))])));
+      const todo = order(checks.filter(c => c.status !== "pass"));
+      v.append(el("h3", todo.length ? "Start here" : "Nothing to fix"), ...todo.slice(0, 3).map((c, i) => issue(c, i === 0)));
+      if (todo.length > 3) v.append(el("h3", "Then these"), ...todo.slice(3).map(c => issue(c, false)));
+      const done = el("details");
+      done.append(el("summary", `${checks.length - todo.length} checks passed`), ...checks.filter(c => c.status === "pass").map(c => issue(c, false)));
+      v.append(done);
+    },
     Keywords: v => kw.forEach((list, i) => v.append(el("h3", `${i + 1}-word phrases`),
       table([["Phrase", "Uses", "Density", "Found in"], ...list.map(x => [x.k, x.c, x.density + "%", x.in])]))),
     Preview: v => {
@@ -396,7 +415,7 @@ const score = list => Math.round(100 * list.reduce((n, c) => n + { pass: 1, warn
     for (const b of $("nav").children) b.setAttribute("aria-selected", b.textContent === name);
   };
   for (const name of Object.keys(views)) { const b = el("button", name); b.onclick = () => show(name); $("nav").append(b); }
-  show("Fixes");
+  show("Overview");
 
   $("copy").onclick = () => {
     navigator.clipboard.writeText(`SEO report: ${d.url}\nScore: ${total}/100\n\n` + checks.map(c => `[${c.status}] ${c.name}: ${c.note}`).join("\n"));

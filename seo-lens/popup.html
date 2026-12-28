@@ -23,6 +23,11 @@ input{width:96%}
 .ring{width:64px;height:64px;margin:auto;border-radius:50%;display:grid;place-items:center}
 .ring b{width:50px;height:50px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:17px}
 a{color:inherit}
+summary{cursor:pointer;padding:4px 0}
+.item{padding:6px 10px;margin:6px 0;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:6px}
+.tag{display:inline-block;min-width:62px;margin-right:8px;font-size:11px;font-weight:700;color:var(--c)}
+nav{position:sticky;top:0;background:var(--bg);flex-wrap:wrap}
+.rings{justify-content:space-between;margin:8px 0}
 </style>
 <header><div id="score">…</div><div><b id="sum">Auditing page</b><br><small id="cats"></small></div></header>
 <nav id="nav"></nav>

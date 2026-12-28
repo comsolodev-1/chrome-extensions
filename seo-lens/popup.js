@@ -237,6 +237,7 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 .item p{margin:6px 0 0;color:var(--mute)}
 pre{white-space:pre-wrap;background:#f5f6f8;border-radius:6px;padding:10px 12px;margin:10px 0 0;font:12px/1.5 Consolas,monospace}
 a{color:#2c5c9a}
+.more>summary{display:none}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}td{text-align:left;vertical-align:top;padding:5px 8px 5px 0;border-top:1px solid var(--line)}
 .local .item{break-inside:auto}.local .rings{margin-bottom:10px}`;
 
@@ -395,7 +396,11 @@ function draw(v, ctx, r) {
     v.append(el("h3", "Suggested title, description and H1"), el("pre", `${r.rewrite.title}\n${r.rewrite.description}\n${r.rewrite.h1}`), b);
   }
   for (const s of r.sources) { const x = el("a", s.title || s.uri); x.href = s.uri; x.target = "_blank"; v.append(el("div"), x); }
-  if (r.noAi || !r.psi) v.append(analysis(ctx));
+  if (r.noAi || !r.psi) {
+    const more = el("details", "", "more");
+    more.append(el("summary", "Page analysis"), analysis(ctx));
+    v.append(more);
+  }
   if (r.skipped.length) v.append(el("p", "Not included: " + r.skipped.join(" · "), "m"));
 }
 
@@ -439,7 +444,7 @@ function draw(v, ctx, r) {
     page.head.append(view2, el("style", REPORT_CSS));
     const body = el("div"); draw(body, ctx, result);
     body.querySelectorAll("button").forEach(b => b.remove());
-    body.querySelectorAll("details.item").forEach(x => x.setAttribute("open", ""));
+    body.querySelectorAll("details").forEach(x => x.setAttribute("open", ""));
     body.id = "view";
     page.body.append(el("h1", "SEO report"), el("p", ctx.d.url), rings([["SEO score", total], ...(result?.psi?.scores || [])]), body);
     const a = el("a");

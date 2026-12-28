@@ -257,15 +257,19 @@ async function withFallback(key, parts, step) {
 
 // A saved key is never put back on screen; it can only be replaced
 function keyField(id, store) {
+  const name = store === "gkey" ? "Gemini" : "PageSpeed", save = el("button", "Save");
   const input = $(id), saved = el("div", "", "saved"), change = el("button", "Change key"), eye = el("button", "👁", "eye"), wrap = el("div", "", "wrap");
-  input.before(wrap); wrap.append(input, eye); wrap.after(saved);
+  input.before(wrap); wrap.append(input, eye, save); wrap.after(saved);
   eye.type = change.type = "button";
   eye.setAttribute("aria-label", "Show or hide key");
   eye.onclick = () => { input.type = input.type === "password" ? "text" : "password"; };
-  saved.append(el("span", "Key saved"), change);
+  save.type = "button";
+  saved.append(el("b", `✓ ${name} key saved and hidden`), change);
   const sync = () => { const has = !!localStorage.getItem(store); wrap.hidden = has; saved.hidden = !has; input.value = ""; input.type = "password"; };
   change.onclick = () => { localStorage.removeItem(store); sync(); input.focus(); };
   sync();
+  save.onclick = () => { if (input.value.trim()) { localStorage.setItem(store, input.value.trim()); sync(); } };
+  input.onkeydown = e => { if (e.key === "Enter") save.click(); };
   return () => { if (input.value.trim()) localStorage.setItem(store, input.value.trim()); sync(); return localStorage.getItem(store) || ""; };
 }
 
@@ -334,6 +338,7 @@ function draw(v, ctx, r) {
   v.replaceChildren();
   if (!r) { v.append(el("p", "Run the audit to get your plan.", "m")); return; }
   if (r.noAi) v.append(el("span", "No AI", "badge"));
+  if (!r.psi) v.append(el("span", "No PageSpeed", "badge"));
   if (r.psi) v.append(rings(r.psi.scores));
   const list = el("div", "", "plan"); list.append(...r.plan.map(planItem));
   v.append(el("p", r.summary));

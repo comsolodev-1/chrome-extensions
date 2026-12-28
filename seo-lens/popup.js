@@ -224,7 +224,7 @@ function aiView(v, d, checks, run) {
     localStorage.setItem("gkey", key.value.trim());
     button.disabled = true; button.textContent = "Working";
     try {
-      const parts = [{ text: context + "\nTASK: " + task }];
+      const parts = [{ text: context + (psi ? "\nPAGESPEED: " + JSON.stringify(psi).slice(0, 8000) : "") + "\nTASK: " + task }];
       if (name === "Site audit") parts.push({ text: "SITE_PAGES: " + JSON.stringify(await run(crawl, [d.internal])) });
       if (name === "Visual review") parts.push({ inline_data: { mime_type: "image/jpeg", data: (await chrome.tabs.captureVisibleTab({ format: "jpeg", quality: 70 })).split(",")[1] } });
       if (aiResult[name] && button === ask) parts.push({ text: "Earlier answer: " + aiResult[name].text });
@@ -245,6 +245,59 @@ function aiView(v, d, checks, run) {
   }
   ask.onclick = () => q.value.trim() && start("Follow-up", ask, "Answer this: " + q.value + "\nPrevious reports: " + JSON.stringify(aiResult).slice(0, 8000));
   v.append(key, model, buttons, el("p", "Page content, and a screenshot for Visual review, are sent to Google. Keep this popup open while it works.", "m"), q, ask, out);
+  render();
+}
+
+let psi = null;
+function pageSpeedView(v, d) {
+  const key = el("input"), mode = el("select"), go = el("button", "Run PageSpeed test"), out = el("div");
+  key.type = "password"; key.placeholder = "PageSpeed Insights API key"; key.value = localStorage.getItem("pskey") || "";
+  mode.append(el("option", "mobile"), el("option", "desktop"));
+  const tone = s => s >= .9 ? "pass" : s >= .5 ? "warn" : "fail";
+  const render = () => {
+    if (!psi) return;
+    out.replaceChildren(el("h3", `Lab scores (${psi.strategy})`), table(psi.scores), el("h3", "Real visitors, last 28 days"),
+      psi.field.length ? table(psi.field) : el("p", "Google has no field data for this page.", "m"), el("h3", "Lab metrics"), table(psi.metrics), el("h3", "Problems to fix"));
+    for (const a of psi.issues) {
+      const box = el("div", "", "item " + tone(a.score));
+      box.append(el("b", `${a.category}: ${a.title}`), el("div", [a.value, a.help].filter(Boolean).join(". "), "m"));
+      if (a.items) box.append(el("pre", a.items));
+      out.append(box);
+    }
+  };
+  go.onclick = async () => {
+    localStorage.setItem("pskey", key.value.trim());
+    go.disabled = true; go.textContent = "Testing, up to a minute";
+    try {
+      const q = new URLSearchParams({ url: d.url, strategy: mode.value });
+      for (const c of ["performance", "accessibility", "best-practices", "seo"]) q.append("category", c);
+      if (key.value.trim()) q.set("key", key.value.trim());
+      const r = await fetch("https://www.googleapis.com/pagespeedonline/v5/runPagespeed?" + q, { signal: AbortSignal.timeout(120000) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error?.message || `Request failed (${r.status})`);
+      const lh = j.lighthouseResult, cats = Object.values(lh.categories), seen = new Set(), issues = [];
+      for (const c of cats) for (const ref of c.auditRefs) {
+        const a = lh.audits[ref.id];
+        if (!a || seen.has(ref.id) || ref.group === "metrics" || a.score === null || a.score >= .9 || ["manual", "notApplicable", "informative"].includes(a.scoreDisplayMode)) continue;
+        seen.add(ref.id);
+        issues.push({ category: c.title, title: a.title, score: a.score, value: a.displayValue || "",
+          help: a.description.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"),
+          items: (a.details?.items || []).slice(0, 3).map(i => i.node?.snippet || i.url || "").filter(Boolean).join("\n") });
+      }
+      psi = {
+        strategy: mode.value,
+        scores: cats.map(c => [c.title, c.score === null ? "n/a" : Math.round(c.score * 100)]),
+        field: Object.entries(j.loadingExperience?.metrics || {}).map(([n, m]) => [n.replace(/_/g, " ").toLowerCase(), m.category,
+          n.includes("LAYOUT_SHIFT") ? m.percentile / 100 : m.percentile + " ms"]),
+        metrics: ["first-contentful-paint", "largest-contentful-paint", "total-blocking-time", "cumulative-layout-shift", "speed-index"]
+          .filter(id => lh.audits[id]).map(id => [lh.audits[id].title, lh.audits[id].displayValue || "n/a"]),
+        issues: issues.sort((a, b) => a.score - b.score)
+      };
+      render();
+    } catch (e) { out.replaceChildren(el("p", e.message)); }
+    go.disabled = false; go.textContent = "Run PageSpeed test";
+  };
+  v.append(key, mode, go, el("p", "Works on public pages only. The address is sent to Google.", "m"), out);
   render();
 }
 
@@ -273,6 +326,7 @@ const score = list => Math.round(100 * list.reduce((n, c) => n + { pass: 1, warn
   $("cats").textContent = ["Content", "Technical", "Social", "Speed"].map(n => `${n} ${score(checks.filter(c => c.cat === n))}`).join(" | ");
 
   const views = {
+    PageSpeed: v => pageSpeedView(v, d),
     AI: v => aiView(v, d, checks, run),
     Fixes: v => [...checks].sort((a, b) => ["fail", "warn", "pass"].indexOf(a.status) - ["fail", "warn", "pass"].indexOf(b.status)).forEach(c => {
       const box = el("div", "", "item " + c.status);
@@ -317,7 +371,7 @@ const score = list => Math.round(100 * list.reduce((n, c) => n + { pass: 1, warn
   };
   $("json").onclick = () => {
     const a = el("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ url: d.url, score: total, checks, keywords: kw, ai: aiResult }, null, 2)], { type: "application/json" }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ url: d.url, score: total, checks, keywords: kw, ai: aiResult, pagespeed: psi }, null, 2)], { type: "application/json" }));
     a.download = "seo-report.json"; a.click();
   };
 })();

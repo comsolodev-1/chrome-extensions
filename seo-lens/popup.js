@@ -216,9 +216,11 @@ function issue(c, open) {
 
 // The report has its own calm, light style, separate from the popup
 const REPORT_CSS = `
-:root{color-scheme:light;--bg:#fff;--fg:#2b2f36;--mute:#646b76;--line:#e3e6ea;--fail:#b4443c;--warn:#93660f;--pass:#2f7a55}
+:root{color-scheme:light;--bg:#fff;--fg:#2b2f36;--mute:#646b76;--line:#e3e6ea;--fail:#b4443c;--warn:#93660f;--pass:#2f7a55;--page:#f5f6f8;--accent:#2c5c9a}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#23272f;--page:#1a1d23;--fg:#dde1e7;--mute:#a2a9b4;--line:#353a44;--fail:#e79089;--warn:#d9b26a;--pass:#7fc4a0;--accent:#8db4e8;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#23272f;--page:#1a1d23;--fg:#dde1e7;--mute:#a2a9b4;--line:#353a44;--fail:#e79089;--warn:#d9b26a;--pass:#7fc4a0;--accent:#8db4e8;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:760px;padding:32px 16px;background:#f5f6f8;color:var(--fg);font:15px/1.6 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+body{margin:0 auto;max-width:760px;padding:32px 16px;background:var(--page);color:var(--fg);font:15px/1.6 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
 h1{font-size:22px;margin:0}
 h3{font-size:16px;margin:24px 0 8px}
 body>p{color:var(--mute);margin:2px 0 16px;font-size:13px}
@@ -235,8 +237,8 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 .tag{display:inline-block;margin-right:10px;font-size:12px;font-weight:600;color:var(--c)}
 .fail{--c:var(--fail)}.warn{--c:var(--warn)}.pass{--c:var(--pass)}
 .item p{margin:6px 0 0;color:var(--mute)}
-pre{white-space:pre-wrap;background:#f5f6f8;border-radius:6px;padding:10px 12px;margin:10px 0 0;font:12px/1.5 Consolas,monospace}
-a{color:#2c5c9a}
+pre{white-space:pre-wrap;background:var(--page);border-radius:6px;padding:10px 12px;margin:10px 0 0;font:12px/1.5 Consolas,monospace}
+a{color:var(--accent)}
 .more>summary{display:none}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}td{text-align:left;vertical-align:top;padding:5px 8px 5px 0;border-top:1px solid var(--line)}
 .local .item{break-inside:auto}.local .rings{margin-bottom:10px}`;
@@ -404,6 +406,15 @@ function draw(v, ctx, r) {
   if (r.skipped.length) v.append(el("p", "Not included: " + r.skipped.join(" · "), "m"));
 }
 
+// Theme: applied first so the popup doesn't flash the wrong colors
+const theme = localStorage.getItem("theme") || "auto";
+document.documentElement.dataset.theme = theme;
+$("theme").value = theme;
+$("theme").onchange = e => {
+  localStorage.setItem("theme", e.target.value);
+  document.documentElement.dataset.theme = e.target.value;
+};
+
 (async () => {
   const ctx = {};
   try {
@@ -442,6 +453,7 @@ function draw(v, ctx, r) {
     const meta = page.createElement("meta"); meta.setAttribute("charset", "utf-8"); page.head.prepend(meta);
     const view2 = page.createElement("meta"); view2.name = "viewport"; view2.content = "width=device-width, initial-scale=1";
     page.head.append(view2, el("style", REPORT_CSS));
+    page.documentElement.dataset.theme = $("theme").value;
     const body = el("div"); draw(body, ctx, result);
     body.querySelectorAll("button").forEach(b => b.remove());
     body.querySelectorAll("details").forEach(x => x.setAttribute("open", ""));

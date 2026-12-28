@@ -29,8 +29,11 @@ header .rings{margin:0;width:64px}
 pre{white-space:pre-wrap;background:var(--page);border-radius:6px;padding:8px 10px;margin:8px 0;font:12px/1.5 Consolas,monospace}
 table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}td{text-align:left;vertical-align:top;padding:4px 6px 4px 0;border-top:1px solid var(--line)}
 .more{margin-top:10px}.more .item{border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 0;margin:0}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#23272f;--page:#1a1d23;--fg:#dde1e7;--mute:#a2a9b4;--line:#353a44;--fail:#e79089;--warn:#d9b26a;--pass:#7fc4a0;--accent:#8db4e8;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#23272f;--page:#1a1d23;--fg:#dde1e7;--mute:#a2a9b4;--line:#353a44;--fail:#e79089;--warn:#d9b26a;--pass:#7fc4a0;--accent:#8db4e8;color-scheme:dark}
+#go{color:var(--bg)}header div:nth-child(2){flex:1}select{font:inherit;font-size:12px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit}
 </style>
-<header><div id="score"></div><div><b id="sum">Checking page</b><br><small id="url"></small></div></header>
+<header><div id="score"></div><div><b id="sum">Checking page</b><br><small id="url"></small></div><select id="theme" aria-label="Theme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></header>
 <button id="go">Run full audit</button>
 <details id="setup"><summary>API keys</summary>
 <label for="key"><span>Gemini (for AI)</span><a href="https://aistudio.google.com/apikey" target="_blank">Get key</a></label>

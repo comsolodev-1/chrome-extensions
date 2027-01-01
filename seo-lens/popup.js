@@ -417,7 +417,8 @@ for (const b of $("theme").children) b.onclick = () => setTheme(b.dataset.set);
 setTheme(theme);
 
 // One page, two jobs: the toolbar popup is for settings, the side panel runs audits
-const isPanel = location.search === "?panel";
+const params = new URLSearchParams(location.search);
+const isPanel = params.has("panel");
 document.body.className = isPanel ? "panel" : "settings";
 window.addEventListener("storage", e => { if (e.key === "theme") setTheme(e.newValue || "auto"); });
 
@@ -425,24 +426,42 @@ async function settings() {
   keyField("key", "gkey"); keyField("pskey", "pskey");
   $("setup").open = true;
   $("sum").textContent = "SEO Lens settings";
-  await chrome.sidePanel.setOptions({ path: "popup.html?panel", enabled: true });
-  const { id: windowId } = await chrome.windows.getCurrent();
-  $("open").onclick = () => chrome.sidePanel.open({ windowId }).then(() => window.close());
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const toggle = $("site"), show = $("open");
+  if (!/^https?:/.test(tab?.url || "")) { toggle.disabled = true; $("host").textContent = "Not available on this page"; return; }
+  const { origin, hostname } = new URL(tab.url);
+  $("host").textContent = `Audit panel on ${hostname}`;
+  let { sites = [] } = await chrome.storage.local.get("sites");
+  toggle.checked = sites.includes(origin);
+  show.hidden = !toggle.checked;
+  const options = { tabId: tab.id, path: `popup.html?panel&tab=${tab.id}` };
+  // Enable before any click, so open() can run straight from the click
+  await chrome.sidePanel.setOptions({ ...options, enabled: true });
+  const fail = e => { $("host").textContent = `Couldn’t open the panel: ${e.message}`; };
+  const openPanel = () => chrome.sidePanel.open({ tabId: tab.id }).catch(fail);
+  show.onclick = openPanel;
+  toggle.onchange = () => {
+    sites = toggle.checked ? [...new Set([...sites, origin])] : sites.filter(s => s !== origin);
+    chrome.storage.local.set({ sites }).catch(fail); // saved first: the popup may close next
+    show.hidden = !toggle.checked;
+    if (toggle.checked) { chrome.sidePanel.setOptions({ ...options, enabled: true }); openPanel(); }
+    else chrome.sidePanel.setOptions({ tabId: tab.id, enabled: false });
+  };
 }
 
-// The panel stays open, so reload it when the person moves to another page
+// Each panel belongs to one tab, so reload it when that tab loads another page
 let busy = false, stale = false;
 function follow(tab) {
-  const refresh = () => busy ? (stale = true) : location.reload();
-  chrome.tabs.onActivated.addListener(info => { if (info.windowId === tab.windowId) refresh(); });
-  chrome.tabs.onUpdated.addListener((id, change, t) => { if (t.active && t.windowId === tab.windowId && change.status === "complete") refresh(); });
+  chrome.tabs.onUpdated.addListener((id, change) => {
+    if (id === tab.id && change.status === "complete") busy ? (stale = true) : location.reload();
+  });
 }
 
 (async () => {
-  if (!isPanel) return settings();
+  if (!isPanel) return settings().catch(e => { $("host").textContent = `Error: ${e.message}`; });
   const ctx = {};
   try {
-    [ctx.tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    ctx.tab = await chrome.tabs.get(Number(params.get("tab")));
     follow(ctx.tab);
     ctx.run = async (func, args = []) => (await chrome.scripting.executeScript({ target: { tabId: ctx.tab.id }, func, args }))[0].result;
     ctx.d = await ctx.run(collect);

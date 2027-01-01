@@ -85,14 +85,17 @@ function watchPopups(layer, theme) {
   });
   let last = null;
   popupTimer = setInterval(() => {
-    const panel = findPopup();
+    const modal = findPopup();
+    // Keep the window we already found while it is still showing.
+    const panel = modal || (isOpen(last) ? last : findChat());
     const fx = layer.querySelector("#ss-fx");
-    if (fx) fx.style.display = panel ? "none" : "";
+    if (fx) fx.style.display = modal ? "none" : "";
     if (panel !== last) {
       last?.removeAttribute("data-ss-popup");
-      panel?.setAttribute("data-ss-popup", "");
       last = panel;
     }
+    // Set every time, in case the widget re-renders and drops it.
+    panel?.setAttribute("data-ss-popup", "");
     const box = panel?.getBoundingClientRect();
     corners.forEach((c, i) => {
       c.style.display = box ? "block" : "none";
@@ -101,4 +104,28 @@ function watchPopups(layer, theme) {
       c.style.top = `${(i ? box.bottom : box.top) - 23}px`;
     });
   }, 300);
+}
+
+// Floating chat windows sit in a bottom corner and don't dim the page.
+function findChat() {
+  const spots = [innerWidth - 60, innerWidth - 150, innerWidth - 280, 120]
+    .flatMap(x => [140, 220, 340].map(up => [x, innerHeight - up]));
+  for (const [x, y] of spots) {
+    let node = document.elementFromPoint(x, y);
+    let panel = null;
+    for (; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+      const css = getComputedStyle(node);
+      const box = node.getBoundingClientRect();
+      if (box.width >= 250 && box.width <= 700 && box.height >= 250 && box.height < innerHeight * 0.98 &&
+          css.backgroundColor !== "rgba(0, 0, 0, 0)") panel = node;
+      if (panel && css.position === "fixed") return panel;
+    }
+  }
+  return null;
+}
+
+function isOpen(node) {
+  if (!node?.isConnected || !node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+  const box = node.getBoundingClientRect();
+  return box.width >= 250 && box.height >= 250 && box.left < innerWidth && box.top < innerHeight;
 }

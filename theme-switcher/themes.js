@@ -3,6 +3,7 @@ const holiday = (accent, tint, extra = "") => `
   a, a * { color: ${accent} !important; }
   ::selection { background: ${accent} !important; color: #fff !important; }
   html { scrollbar-color: ${accent} ${tint}; }
+  textarea { scrollbar-color: auto; scrollbar-width: thin; }
   button, input, textarea, select { accent-color: ${accent}; border-color: ${accent} !important; }
   #ss-tint { box-shadow: inset 0 0 120px 20px ${tint}; }
   h1, h2 { text-shadow: 0 2px 10px ${tint}55; }

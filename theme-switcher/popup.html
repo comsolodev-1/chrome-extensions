@@ -14,7 +14,7 @@
   .seg button { flex: 1; padding: 5px; }
   .seg [aria-pressed="true"] { background: Canvas; box-shadow: 0 1px 4px #0003; font-weight: 600; }
   input[type=search], input[type=password], input[type=text] { box-sizing: border-box; width: 100%; padding: 7px 10px; margin-bottom: 8px; border: 1px solid #8886; border-radius: 8px; background: transparent; }
-  #themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; height: 232px; overflow-y: auto; align-content: start; }
+  #themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; height: 210px; overflow-y: auto; align-content: start; }
   #themes button { padding: 8px 2px; font-size: 11px; background: #8881; }
   #themes svg { display: block; width: 24px; height: 24px; margin: 0 auto 4px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   #themes [aria-pressed="true"] { border-color: var(--a); font-weight: 700; }
@@ -24,6 +24,14 @@
   #status:not(:empty) { margin: 8px 0; font-size: 12px; }
   footer { padding: 0 14px 6px; border-top: 1px solid #8884; }
   :focus-visible { outline: 2px solid var(--a); }
+  :root { --ink: light-dark(var(--a), color-mix(in srgb, var(--a) 45%, white)); }
+  #themes svg { color: var(--ink); transition: color .2s; }
+  #themes button { background: color-mix(in srgb, var(--a) 8%, transparent); }
+  #themes button:hover { background: color-mix(in srgb, var(--a) 18%, transparent); }
+  #themes [aria-pressed="true"] { border-color: var(--ink); background: color-mix(in srgb, var(--a) 20%, transparent); }
+  .seg [aria-pressed="true"] { color: var(--ink); }
+  input[type=checkbox] { accent-color: var(--a); }
+  .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 0 4px; font-size: 12px; }
 </style>
 <header><h1>Season Skins</h1><p id="now"></p></header>
 <main>
@@ -39,11 +47,17 @@
     <p id="status" role="status"></p>
     <details id="keyBox"><summary>Gemini API key</summary><input type="password" id="apiKey" placeholder="Paste your key"></details>
     <p>Or choose it yourself:</p>
+    <input type="text" id="message" maxlength="80" placeholder="Your popup message" aria-label="Your popup message">
     <label class="row">Color <input type="color" id="color"></label>
     <label class="row">Emoji <input type="text" id="emoji" maxlength="30"></label>
   </section>
 </main>
-<footer><label class="row">Falling decorations <input type="checkbox" id="effects"></label></footer>
+<footer><div class="toggles">
+  <label><input type="checkbox" id="effects"> Falling items</label>
+  <label><input type="checkbox" id="frame"> Frame</label>
+  <label><input type="checkbox" id="greet"> Greeting popup</label>
+  <label><input type="checkbox" id="loader"> Loading animation</label>
+</div></footer>
 <script src="themes.js"></script>
 <script src="icons.js"></script>
 <script src="popup.js"></script>

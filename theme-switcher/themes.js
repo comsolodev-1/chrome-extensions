@@ -67,3 +67,10 @@ THEMES.sepia = { name: "Sepia reading", icon: "📜", accent: "#8a6d3b", particl
   css: "html { filter: sepia(0.55) !important; }" };
 
 const customTheme = c => season("My theme", "🎨", c.color, c.color2 || c.color, (c.emoji || "✨").split(" "), c.rises);
+
+// Colors and greetings used by frames, popups and the loader.
+Object.assign(THEMES.christmas, { accent: "#c8102e", hello: "Merry Christmas!" });
+Object.assign(THEMES.valentines, { accent: "#d6336c", hello: "You are loved today." });
+Object.assign(THEMES.halloween, { accent: "#d35400", hello: "Boo! Happy Halloween!" });
+THEMES.newyear.hello = "Happy New Year!";
+THEMES.birthday.hello = "Happy birthday!";

@@ -36,7 +36,7 @@ const $ = id => document.getElementById(id);
     $("all").setAttribute("aria-pressed", !siteOnly);
     $("site").setAttribute("aria-pressed", siteOnly);
     $("site").disabled = !host;
-    $("effects").disabled = !theme.particles.length;
+    for (const id of ["effects", "frame", "greet", "loader"]) $(id).disabled = !theme.particles.length;
 
     const q = $("search").value.trim().toLowerCase();
     $("themes").replaceChildren(...Object.entries(all)
@@ -71,6 +71,12 @@ const $ = id => document.getElementById(id);
   $("search").oninput = render;
   $("effects").checked = state.effects;
   $("effects").onchange = e => { state.effects = e.target.checked; save(); };
+  for (const id of ["frame", "greet", "loader"]) {
+    $(id).checked = state[id] ?? true;
+    $(id).onchange = e => { state[id] = e.target.checked; save(); };
+  }
+  $("message").value = state.message || "";
+  $("message").onchange = e => { state.message = e.target.value.trim(); save(); };
   $("keyBox").open = !state.apiKey;
 
   for (const id of ["color", "emoji"]) {

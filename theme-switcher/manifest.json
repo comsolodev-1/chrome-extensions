@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Season Skins",
-  "version": "1.4.0",
+  "version": "1.6.0",
   "description": "Add dark mode, Christmas, Valentine's or Halloween themes to any website.",
   "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": ["<all_urls>"],
@@ -9,7 +9,7 @@
   "action": { "default_popup": "popup.html", "default_title": "Season Skins" },
   "content_scripts": [{
     "matches": ["<all_urls>"],
-    "js": ["themes.js", "content.js"],
+    "js": ["themes.js", "extras.js", "content.js"],
     "run_at": "document_start"
   }]
 }

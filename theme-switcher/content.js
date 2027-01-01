@@ -2,7 +2,8 @@
   const isTop = window === window.top;
   let style, layer;
 
-  function apply({ globalTheme = "none", sites = {}, effects = true, custom = { color: "#6c5ce7", emoji: "✨" } }) {
+  function apply(settings) {
+    const { globalTheme = "none", sites = {}, effects = true, custom = { color: "#6c5ce7", emoji: "✨" } } = settings;
     const key = sites[location.hostname] ?? globalTheme;
     const theme = key === "custom" ? customTheme(custom) : THEMES[key] || THEMES.none;
     document.querySelectorAll("#ss-style, #ss-layer").forEach(el => el.remove());
@@ -17,13 +18,14 @@
       #ss-bar { top: 0; left: 0; right: 0; height: 5px; box-shadow: 0 2px 12px #0004; }
       #ss-fx { inset: 0; overflow: hidden; }`;
     document.documentElement.append(style);
-    if (key === "dark" || key === "sepia") return;
+    if (key === "dark" || key === "sepia") { lastKey = key; return; }
 
     layer = document.createElement("div");
     layer.id = "ss-layer";
     layer.setAttribute("aria-hidden", "true");
     layer.innerHTML = '<div id="ss-tint"></div><div id="ss-bar"></div><div id="ss-fx"></div>';
     document.documentElement.append(layer);
+    addExtras(layer, theme, key, settings);
 
     if (!effects || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const fx = layer.querySelector("#ss-fx");

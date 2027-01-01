@@ -1,8 +1,8 @@
-// Each tab gets its own audit panel, allowed unless the site is switched off
+// Each tab gets its own audit panel, allowed only on sites switched on
 async function apply(tab) {
   if (!tab?.id || !tab.url) return;
-  const { off = [] } = await chrome.storage.local.get("off");
-  const on = /^https?:/.test(tab.url) && !off.includes(new URL(tab.url).origin);
+  const { sites = [] } = await chrome.storage.local.get("sites");
+  const on = /^https?:/.test(tab.url) && sites.includes(new URL(tab.url).origin);
   await chrome.sidePanel.setOptions({ tabId: tab.id, path: `popup.html?tab=${tab.id}`, enabled: on });
 }
 async function setup() {

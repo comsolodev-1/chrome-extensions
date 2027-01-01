@@ -420,6 +420,23 @@ setTheme(theme);
 const params = new URLSearchParams(location.search);
 window.addEventListener("storage", e => { if (e.key === "theme") setTheme(e.newValue || "auto"); });
 
+// Busy state: spinner, current step, seconds elapsed and a moving bar
+let timer;
+function working(step) {
+  const go = $("go"), start = Date.now();
+  clearInterval(timer);
+  let label = step;
+  const paint = () => { go.textContent = `${label}… ${Math.round((Date.now() - start) / 1000)}s`; };
+  go.disabled = true; go.classList.add("busy"); $("bar").hidden = false; paint();
+  timer = setInterval(paint, 1000);
+  return next => { label = next; paint(); };
+}
+function idle(text, note = "") {
+  clearInterval(timer);
+  $("go").disabled = false; $("go").classList.remove("busy"); $("go").textContent = text;
+  $("bar").hidden = true; $("status").textContent = note;
+}
+
 // The popup holds settings only; the side panel holds the audit
 const isPanel = params.has("tab");
 document.body.className = isPanel ? "panel" : "settings";
@@ -432,15 +449,15 @@ async function settings() {
   const toggle = $("site");
   if (!/^https?:/.test(tab?.url || "")) { $("host").textContent = "Not available on this page"; return; }
   const { origin, hostname } = new URL(tab.url);
-  let { off = [] } = await chrome.storage.local.get("off");
-  toggle.checked = !off.includes(origin); // on unless switched off
+  let { sites = [] } = await chrome.storage.local.get("sites");
+  toggle.checked = sites.includes(origin); // off until switched on
   toggle.disabled = false;
   $("host").textContent = `Audit panel on ${hostname}`;
   const options = { tabId: tab.id, path: `popup.html?tab=${tab.id}` };
   await chrome.sidePanel.setOptions({ ...options, enabled: toggle.checked });
   toggle.onchange = () => {
-    off = toggle.checked ? off.filter(s => s !== origin) : [...new Set([...off, origin])];
-    chrome.storage.local.set({ off }); // saved first: the popup may close next
+    sites = toggle.checked ? [...new Set([...sites, origin])] : sites.filter(s => s !== origin);
+    chrome.storage.local.set({ sites }); // saved first: the popup may close next
     chrome.sidePanel.setOptions({ ...options, enabled: toggle.checked });
     if (toggle.checked) chrome.sidePanel.open({ tabId: tab.id }).catch(e => { $("host").textContent = `Couldn’t open the panel: ${e.message}`; });
   };
@@ -457,6 +474,13 @@ function follow(tab) {
 (async () => {
   if (!isPanel) return settings().catch(e => { $("host").textContent = `Error: ${e.message}`; });
   const ctx = {};
+  $("gear").onclick = async () => {
+    const gear = $("gear"), close = () => { gear.setAttribute("aria-pressed", "false"); $("status").textContent = ""; };
+    gear.setAttribute("aria-pressed", "true");
+    try { await chrome.action.openPopup(); } catch { close(); $("status").textContent = "Click the extension icon to open settings."; return; }
+    $("status").textContent = "Settings are open at the top ↗";
+    const watch = setInterval(() => { if (!chrome.extension.getViews({ type: "popup" }).length) { clearInterval(watch); close(); } }, 500);
+  };
   try {
     ctx.tab = await chrome.tabs.get(Number(params.get("tab")));
     follow(ctx.tab);
@@ -464,7 +488,7 @@ function follow(tab) {
     ctx.d = await ctx.run(collect);
   } catch {
     $("sum").textContent = "Can’t audit this page. Open a normal website and try again.";
-    $("go").disabled = true;
+    idle("Audit not available"); $("go").disabled = true;
     return;
   }
   ctx.checks = grade(ctx.d); ctx.kw = keywords(ctx.d);
@@ -478,16 +502,18 @@ function follow(tab) {
 
   $("go").onclick = async () => {
     const k = localStorage.getItem("gkey") || "", ps = localStorage.getItem("pskey") || "";
-    $("go").disabled = true;
     busy = true;
+    const step = working("Starting audit");
+    if (!result) view.replaceChildren(el("p", "Auditing this page. This can take a minute or two.", "m"));
+    let failed = false;
     try {
-      result = await audit(ctx, k, ps, t => $("go").textContent = t);
+      result = await audit(ctx, k, ps, step);
       result.at = Date.now();
       localStorage.setItem(store, JSON.stringify(result));
       draw(view, ctx, result);
       $("report").hidden = false;
-    } catch (e) { view.prepend(el("p", e.message)); }
-    $("go").disabled = false; $("go").textContent = "Run again";
+    } catch (e) { failed = true; view.prepend(el("p", e.message)); }
+    idle("Run again", failed ? "Audit failed. The reason is shown below." : "✓ Audit finished");
     busy = false;
     if (stale) view.prepend(el("p", "You moved to another page. This result is for " + ctx.d.url));
   };
@@ -495,7 +521,7 @@ function follow(tab) {
   // Start on its own; a result under 10 minutes old is reused to save API quota
   const hasKey = () => !!localStorage.getItem("gkey");
   const fresh = result && Date.now() - result.at < 600000 && !(result.noAi && hasKey()) && !(!result.psi && localStorage.getItem("pskey"));
-  if (fresh) $("go").textContent = "Run again"; else $("go").click();
+  if (fresh) idle("Run again", "✓ Showing your recent audit of this page"); else { $("go").disabled = false; $("go").click(); }
   window.addEventListener("storage", e => { if (["gkey", "pskey"].includes(e.key) && !busy) $("go").click(); });
 
   $("report").onclick = () => {
@@ -511,6 +537,7 @@ function follow(tab) {
     page.body.append(el("h1", "SEO report"), el("p", ctx.d.url), rings([["SEO score", total], ...(result?.psi?.scores || [])]), body);
     const a = el("a");
     a.href = URL.createObjectURL(new Blob(["<!doctype html>" + page.documentElement.outerHTML], { type: "text/html" }));
-    a.download = "seo-report.html"; a.click();
+    const site = new URL(ctx.d.url).hostname.replace(/^www\./, "").replace(/(\.(com|net|org|gov|edu|co))?\.[a-z]{2,}$/, "");
+    a.download = `${site || "page"}-seo.html`; a.click();
   };
 })();

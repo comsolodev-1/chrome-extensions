@@ -1,15 +1,18 @@
-// Shows the side panel only on sites switched on in the popup
+// Each tab gets its own audit panel, allowed unless the site is switched off
 async function apply(tab) {
   if (!tab?.id || !tab.url) return;
-  const { sites = [] } = await chrome.storage.local.get("sites");
-  const on = /^https?:/.test(tab.url) && sites.includes(new URL(tab.url).origin);
-  await chrome.sidePanel.setOptions({ tabId: tab.id, path: `popup.html?panel&tab=${tab.id}`, enabled: on });
+  const { off = [] } = await chrome.storage.local.get("off");
+  const on = /^https?:/.test(tab.url) && !off.includes(new URL(tab.url).origin);
+  await chrome.sidePanel.setOptions({ tabId: tab.id, path: `popup.html?tab=${tab.id}`, enabled: on });
 }
-const all = async () => {
-  await chrome.sidePanel.setOptions({ enabled: false });
+async function setup() {
+  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
   for (const tab of await chrome.tabs.query({})) await apply(tab).catch(() => {});
-};
-chrome.runtime.onInstalled.addListener(all);
-chrome.runtime.onStartup.addListener(all);
+}
+chrome.runtime.onInstalled.addListener(setup);
+chrome.runtime.onStartup.addListener(setup);
 chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.url || change.status === "loading") apply(tab).catch(() => {}); });
-chrome.tabs.onActivated.addListener(({ tabId }) => chrome.tabs.get(tabId).then(apply).catch(() => {}));
+// Sent by content.js on a click; open() must run before anything is awaited
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg === "open-panel" && sender.tab) chrome.sidePanel.open({ tabId: sender.tab.id }).catch(() => {});
+});

@@ -39,6 +39,7 @@
   #status:not(:empty) { margin: 0 0 10px; }
   #saveTheme { flex: 1; padding: 7px; background: var(--a); color: #fff; }
   #mine button { padding: 4px 6px; }
+  #brightness { width: 100%; accent-color: var(--a); }
 </style>
 <header>
   <div class="row"><div><strong id="where"></strong><small id="now"></small></div>
@@ -67,6 +68,9 @@
   <div id="mine"></div>
 </section>
 <section id="opts">
+  <label for="brightness" class="row">Theme brightness <output id="level"></output></label>
+  <input type="range" id="brightness" step="0.05">
+  <div class="row"><small>Darker</small><button id="normal">Reset</button><small>Brighter</small></div>
   <label class="row">Falling decorations <input type="checkbox" id="effects"></label>
   <label class="row">Frames and popup borders <input type="checkbox" id="frame"></label>
   <label class="row">Greeting popup <input type="checkbox" id="greet"></label>

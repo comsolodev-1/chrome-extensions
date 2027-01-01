@@ -75,3 +75,21 @@ Object.assign(THEMES.valentines, { accent: "#d6336c", hello: "You are loved toda
 Object.assign(THEMES.halloween, { accent: "#d35400", hello: "Boo! Happy Halloween!" });
 THEMES.newyear.hello = "Happy New Year!";
 THEMES.birthday.hello = "Happy birthday!";
+
+// Brightness: 1 is the original. Limits keep themes visible without glare.
+const MIN_BRIGHT = 0.7, MAX_BRIGHT = 1.3;
+
+function adjust(theme, value) {
+  const level = Math.min(MAX_BRIGHT, Math.max(MIN_BRIGHT, Number(value) || 1));
+  const shade = hex => "#" + hex.slice(1).match(/../g).map(pair => {
+    const c = parseInt(pair, 16);
+    const next = level < 1 ? c * level : c + (255 - c) * (level - 1);
+    return Math.round(next).toString(16).padStart(2, "0");
+  }).join("");
+  const css = theme.css
+    .replace(/#[0-9a-f]{6}/gi, shade)
+    // Dark mode and sepia are page filters, so brightness joins the filter.
+    .replace(/(html \{ filter: [^;!]+)/, `$1 brightness(${level})`) +
+    `\n#ss-fx, .ss-emoji { filter: brightness(${level}); }`;
+  return { ...theme, css, accent: theme.accent && shade(theme.accent) };
+}

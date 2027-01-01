@@ -9,10 +9,11 @@
     const mine = themes ?? (custom ? [{ id: "custom", ...custom }] : []);
     const key = sites[location.hostname] ?? globalTheme;
     const saved = mine.find(t => t.id === key);
-    const theme = saved ? customTheme(saved) : THEMES[key] || THEMES.none;
+    const base = saved ? customTheme(saved) : THEMES[key] || THEMES.none;
+    const theme = adjust(base, settings.brightness);
     document.querySelectorAll("#ss-style, #ss-layer").forEach(el => el.remove());
     // Frames are already inverted along with the parent page.
-    if (!isTop || theme === THEMES.none) return;
+    if (!isTop || base === THEMES.none) return;
 
     style = document.createElement("style");
     style.id = "ss-style";

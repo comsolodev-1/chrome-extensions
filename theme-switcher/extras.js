@@ -18,6 +18,7 @@ function addExtras(layer, theme, key, opts) {
     ["top:8px;left:8px", "top:8px;right:8px", "bottom:8px;left:8px", "bottom:8px;right:8px"]
       .forEach((corner, i) => {
         const c = el(`${corner};font-size:34px;line-height:1`, theme.particles[i % theme.particles.length]);
+        c.className = "ss-emoji";
         if (!still) c.animate({ rotate: ["-12deg", "12deg"] },
           { duration: 1600, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
       });
@@ -79,6 +80,7 @@ function watchPopups(layer, theme) {
   const corners = [0, 1].map(i => {
     const c = document.createElement("div");
     c.textContent = theme.particles[i % theme.particles.length];
+    c.className = "ss-emoji";
     c.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;font-size:46px;line-height:1;display:none";
     layer.append(c);
     return c;

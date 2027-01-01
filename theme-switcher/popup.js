@@ -88,6 +88,16 @@ const $ = id => document.getElementById(id);
   $("generate").insertAdjacentHTML("afterbegin", icon($("tab-make").dataset.icon));
   show("pick");
   $("search").oninput = render;
+  const slider = $("brightness");
+  const showLevel = () => $("level").textContent = `${Math.round(slider.value * 100)}%`;
+  slider.min = MIN_BRIGHT;
+  slider.max = MAX_BRIGHT;
+  slider.value = state.brightness ?? 1;
+  showLevel();
+  slider.oninput = showLevel;
+  // Save on release, so the page isn't rebuilt at every step.
+  slider.onchange = () => { state.brightness = Number(slider.value); save(); };
+  $("normal").onclick = () => { slider.value = 1; slider.onchange(); showLevel(); };
   $("effects").checked = state.effects;
   $("effects").onchange = e => { state.effects = e.target.checked; save(); };
 

@@ -13,11 +13,15 @@ const $ = id => document.getElementById(id);
   const state = { globalTheme: "none", sites: {}, effects: true, custom: { color: "#6c5ce7", emoji: "✨" },
     ...(await chrome.storage.local.get(null)) };
   const save = () => chrome.storage.local.set(state);
-  const current = () => state.sites[host] ?? state.globalTheme;
+  let scope = host ? "site" : "all";
+  state.before ??= {};
+  const current = () => scope === "site" ? state.sites[host] ?? state.globalTheme : state.globalTheme;
+  const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
+  // Writes only to the chosen scope.
   function choose(key) {
-    if (host in state.sites) state.sites[host] = key;
-    else state.globalTheme = key;
+    if (scope === "site") state.sites[host] = key;
+    else { state.globalTheme = key; delete state.sites[host]; }
     save();
     render();
   }
@@ -25,25 +29,28 @@ const $ = id => document.getElementById(id);
   function render() {
     const active = current();
     const all = { ...THEMES, custom: customTheme(state.custom) };
-    const theme = all[active] || all.none;
-    const siteOnly = host in state.sites;
-    const accent = active === "custom" ? state.custom.color : theme.accent
-      || { christmas: "#b3122b", valentines: "#d6336c", halloween: "#d35400", dark: "#3d4a8a" }[active] || "#6c5ce7";
+    delete all.none; // the switch turns themes off
+    const theme = all[active];
+    const accent = active === "custom" ? state.custom.color : theme?.accent
+      || (active === "dark" ? "#3d4a8a" : "#6c5ce7");
     document.documentElement.style.setProperty("--a", accent);
-    $("now").textContent = !host ? "Themes can’t run on this page. Open a website."
-      : active === "none" ? `No theme on ${siteOnly ? host : "your sites"}. Pick one below.`
-      : `${theme.name} is on for ${siteOnly ? host : "all sites"}`;
-    $("all").setAttribute("aria-pressed", !siteOnly);
-    $("site").setAttribute("aria-pressed", siteOnly);
+    $("where").textContent = scope === "all" ? "All sites" : host;
+    $("now").textContent = !host ? "Open a website to see themes."
+      : theme ? `${theme.name} is on` : "Theme is off";
+    $("power").checked = Boolean(theme);
     $("site").disabled = !host;
-    for (const id of ["effects", "frame", "greet", "loader"]) $(id).disabled = !theme.particles.length;
+    $("site").setAttribute("aria-pressed", scope === "site");
+    $("all").setAttribute("aria-pressed", scope === "all");
+    const others = Object.keys(state.sites).length;
+    $("others").hidden = scope !== "all" || !others;
+    $("others").firstChild.textContent = `${others} site(s) keep their own setting.`;
 
     const q = $("search").value.trim().toLowerCase();
     $("themes").replaceChildren(...Object.entries(all)
       .filter(([, t]) => t.name.toLowerCase().includes(q))
       .map(([key, t]) => {
         const b = document.createElement("button");
-        b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[key]}"/></svg>`;
+        b.innerHTML = icon(ICONS[key]);
         b.append(t.name);
         b.setAttribute("aria-pressed", key === active);
         b.onclick = () => choose(key);
@@ -51,33 +58,36 @@ const $ = id => document.getElementById(id);
       }));
   }
 
-  $("all").onclick = () => {
-    if (!(host in state.sites)) return;
-    state.globalTheme = current();
-    delete state.sites[host];
-    save();
-    render();
+  $("power").onchange = e => {
+    const slot = scope === "site" ? host : "*";
+    if (!e.target.checked) {
+      state.before[slot] = current();
+      choose("none");
+    } else {
+      const was = state.before[slot];
+      choose(was && was !== "none" ? was
+        : state.globalTheme !== "none" ? state.globalTheme : "halloween");
+      // Same as the global theme: go back to following it.
+      if (scope === "site" && state.sites[host] === state.globalTheme) { delete state.sites[host]; save(); render(); }
+    }
   };
-  $("site").onclick = () => { state.sites[host] = current(); save(); render(); };
-  const show = make => {
-    $("make").hidden = !make;
-    $("pick").hidden = make;
-    $("tabMake").setAttribute("aria-pressed", make);
-    $("tabPick").setAttribute("aria-pressed", !make);
-  };
-  $("tabPick").onclick = () => show(false);
-  $("tabMake").onclick = () => show(true);
-  show(false);
+  // Switching scope only changes what you are editing, never the theme.
+  for (const id of ["site", "all"]) $(id).onclick = () => { scope = id; render(); };
+  $("reset").onclick = () => { state.sites = {}; save(); render(); };
+  const show = name => ["pick", "make", "opts"].forEach(id => {
+    $(id).hidden = id !== name;
+    $(`tab-${id}`).setAttribute("aria-pressed", id === name);
+  });
+  for (const id of ["pick", "make", "opts"]) {
+    const tab = $(`tab-${id}`);
+    tab.insertAdjacentHTML("afterbegin", icon(tab.dataset.icon));
+    tab.onclick = () => show(id);
+  }
+  $("generate").insertAdjacentHTML("afterbegin", icon($("tab-make").dataset.icon));
+  show("pick");
   $("search").oninput = render;
   $("effects").checked = state.effects;
   $("effects").onchange = e => { state.effects = e.target.checked; save(); };
-  for (const id of ["frame", "greet", "loader"]) {
-    $(id).checked = state[id] ?? true;
-    $(id).onchange = e => { state[id] = e.target.checked; save(); };
-  }
-  $("message").value = state.message || "";
-  $("message").onchange = e => { state.message = e.target.value.trim(); save(); };
-  $("keyBox").open = !state.apiKey;
 
   for (const id of ["color", "emoji"]) {
     $(id).value = state.custom[id];
@@ -93,7 +103,7 @@ const $ = id => document.getElementById(id);
   $("generate").onclick = async () => {
     const wish = $("prompt").value.trim();
     const say = text => $("status").textContent = text;
-    if (!state.apiKey) return say("Add your Gemini API key below first.");
+    if (!state.apiKey) return say("Add your Gemini API key in Settings first.");
     if (!wish) return say("Describe the theme you want.");
     $("generate").disabled = true;
     say("Creating your theme…");

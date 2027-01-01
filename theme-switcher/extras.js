@@ -42,7 +42,7 @@ function addExtras(layer, theme, key, opts) {
     border-radius:16px;background:#fff;color:#222;font:600 15px system-ui,sans-serif;
     box-shadow:0 8px 30px #0004;pointer-events:auto`, `${theme.particles[0]} ${text} `);
   const close = document.createElement("button");
-  close.textContent = "✕";
+  close.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   close.setAttribute("aria-label", "Close");
   close.style.cssText = "border:0;background:none;color:#222;cursor:pointer;font-size:14px";
   close.onclick = () => card.remove();

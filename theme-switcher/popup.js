@@ -32,7 +32,7 @@ const $ = id => document.getElementById(id);
     document.documentElement.style.setProperty("--a", accent);
     $("now").textContent = !host ? "Themes can’t run on this page. Open a website."
       : active === "none" ? `No theme on ${siteOnly ? host : "your sites"}. Pick one below.`
-      : `${theme.icon} ${theme.name} is on for ${siteOnly ? host : "all sites"}`;
+      : `${theme.name} is on for ${siteOnly ? host : "all sites"}`;
     $("all").setAttribute("aria-pressed", !siteOnly);
     $("site").setAttribute("aria-pressed", siteOnly);
     $("site").disabled = !host;
@@ -43,9 +43,8 @@ const $ = id => document.getElementById(id);
       .filter(([, t]) => t.name.toLowerCase().includes(q))
       .map(([key, t]) => {
         const b = document.createElement("button");
-        const icon = document.createElement("span");
-        icon.textContent = t.icon;
-        b.append(icon, t.name);
+        b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[key]}"/></svg>`;
+        b.append(t.name);
         b.setAttribute("aria-pressed", key === active);
         b.onclick = () => choose(key);
         return b;

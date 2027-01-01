@@ -16,7 +16,7 @@
   input[type=search], input[type=password], input[type=text] { box-sizing: border-box; width: 100%; padding: 7px 10px; margin-bottom: 8px; border: 1px solid #8886; border-radius: 8px; background: transparent; }
   #themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; height: 232px; overflow-y: auto; align-content: start; }
   #themes button { padding: 8px 2px; font-size: 11px; background: #8881; }
-  #themes span { display: block; font-size: 22px; }
+  #themes svg { display: block; width: 24px; height: 24px; margin: 0 auto 4px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   #themes [aria-pressed="true"] { border-color: var(--a); font-weight: 700; }
   #generate { width: 100%; padding: 8px; background: var(--a); color: #fff; }
   .row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; }
@@ -35,7 +35,7 @@
   </section>
   <section id="make" hidden>
     <input type="text" id="prompt" placeholder="Describe it: cozy coffee shop" aria-label="Describe your theme">
-    <button id="generate">✨ Create with Gemini</button>
+    <button id="generate">Create with Gemini</button>
     <p id="status" role="status"></p>
     <details id="keyBox"><summary>Gemini API key</summary><input type="password" id="apiKey" placeholder="Paste your key"></details>
     <p>Or choose it yourself:</p>
@@ -45,4 +45,5 @@
 </main>
 <footer><label class="row">Falling decorations <input type="checkbox" id="effects"></label></footer>
 <script src="themes.js"></script>
+<script src="icons.js"></script>
 <script src="popup.js"></script>

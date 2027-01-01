@@ -3,6 +3,8 @@
   let style, layer;
 
   function apply(settings) {
+    clearInterval(popupTimer);
+    document.querySelectorAll("[data-ss-popup]").forEach(n => n.removeAttribute("data-ss-popup"));
     const { globalTheme = "none", sites = {}, effects = true, custom = { color: "#6c5ce7", emoji: "✨" } } = settings;
     const key = sites[location.hostname] ?? globalTheme;
     const theme = key === "custom" ? customTheme(custom) : THEMES[key] || THEMES.none;
@@ -26,6 +28,7 @@
     layer.innerHTML = '<div id="ss-tint"></div><div id="ss-bar"></div><div id="ss-fx"></div>';
     document.documentElement.append(layer);
     addExtras(layer, theme, key, settings);
+    if (settings.frame ?? true) watchPopups(layer, theme);
 
     if (!effects || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const fx = layer.querySelector("#ss-fx");

@@ -50,3 +50,55 @@ function addExtras(layer, theme, key, opts) {
   if (!still) card.animate({ translate: ["0 60px", "0 0"], opacity: [0, 1] }, { duration: 500, easing: "ease-out" });
   setTimeout(() => card.remove(), 7000);
 }
+
+// Decorate the website's own popups (dialogs and lightboxes).
+let popupTimer;
+
+function findPopup() {
+  let node = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+  let panel = null;
+  for (; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+    const css = getComputedStyle(node);
+    const box = node.getBoundingClientRect();
+    const full = box.width >= innerWidth * 0.9 && box.height >= innerHeight * 0.9;
+    if (!full && box.width > 200 && css.backgroundColor !== "rgba(0, 0, 0, 0)") panel = node;
+    if (panel && ((css.position === "fixed" && full) || node.matches('dialog, [role="dialog"], [aria-modal="true"]')))
+      return panel;
+  }
+  return null;
+}
+
+function watchPopups(layer, theme) {
+  clearInterval(popupTimer);
+  document.querySelectorAll("[data-ss-popup]").forEach(n => n.removeAttribute("data-ss-popup"));
+  const color = theme.accent || "#6c5ce7";
+  const css = document.createElement("style");
+  css.textContent = `[data-ss-popup] { outline: 6px double ${color} !important; outline-offset: 2px;
+    box-shadow: 0 0 40px 8px ${color}99 !important; }`;
+  layer.append(css);
+  const corners = [0, 1].map(i => {
+    const c = document.createElement("div");
+    c.textContent = theme.particles[i % theme.particles.length];
+    c.style.cssText = "position:fixed;z-index:2147483647;pointer-events:none;font-size:46px;line-height:1;display:none";
+    layer.append(c);
+    return c;
+  });
+  let last = null;
+  popupTimer = setInterval(() => {
+    const panel = findPopup();
+    const fx = layer.querySelector("#ss-fx");
+    if (fx) fx.style.display = panel ? "none" : "";
+    if (panel !== last) {
+      last?.removeAttribute("data-ss-popup");
+      panel?.setAttribute("data-ss-popup", "");
+      last = panel;
+    }
+    const box = panel?.getBoundingClientRect();
+    corners.forEach((c, i) => {
+      c.style.display = box ? "block" : "none";
+      if (!box) return;
+      c.style.left = `${(i ? box.right : box.left) - 23}px`;
+      c.style.top = `${(i ? box.bottom : box.top) - 23}px`;
+    });
+  }, 300);
+}

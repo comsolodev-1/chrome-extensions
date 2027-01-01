@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "SEO Lens",
-  "version": "7.0",
+  "version": "8.0",
   "description": "Check the on-page SEO of any site you visit.",
-  "permissions": ["activeTab", "scripting"],
-  "host_permissions": ["https://generativelanguage.googleapis.com/*", "https://www.googleapis.com/*"],
+  "permissions": ["activeTab", "scripting", "sidePanel"],
+  "host_permissions": ["<all_urls>"],
+  "side_panel": { "default_path": "popup.html" },
   "action": { "default_popup": "popup.html" }
 }

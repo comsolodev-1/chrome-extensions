@@ -328,7 +328,7 @@ async function audit(ctx, key, psKey, step) {
     attempt("PageSpeed", () => pageSpeed(d.url, psKey)),
     attempt("Link check", () => run(checkLinks, [d.internal])),
     attempt("Site pages", () => run(crawl, [d.internal])),
-    attempt("Screenshot", () => chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 60 }))
+    attempt("Screenshot", async () => (await chrome.tabs.get(tab.id)).active && chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 60 }))
   ]);
   step("Building your plan");
   try {
@@ -416,10 +416,34 @@ function setTheme(value) {
 for (const b of $("theme").children) b.onclick = () => setTheme(b.dataset.set);
 setTheme(theme);
 
+// One page, two jobs: the toolbar popup is for settings, the side panel runs audits
+const isPanel = location.search === "?panel";
+document.body.className = isPanel ? "panel" : "settings";
+window.addEventListener("storage", e => { if (e.key === "theme") setTheme(e.newValue || "auto"); });
+
+async function settings() {
+  keyField("key", "gkey"); keyField("pskey", "pskey");
+  $("setup").open = true;
+  $("sum").textContent = "SEO Lens settings";
+  await chrome.sidePanel.setOptions({ path: "popup.html?panel", enabled: true });
+  const { id: windowId } = await chrome.windows.getCurrent();
+  $("open").onclick = () => chrome.sidePanel.open({ windowId }).then(() => window.close());
+}
+
+// The panel stays open, so reload it when the person moves to another page
+let busy = false, stale = false;
+function follow(tab) {
+  const refresh = () => busy ? (stale = true) : location.reload();
+  chrome.tabs.onActivated.addListener(info => { if (info.windowId === tab.windowId) refresh(); });
+  chrome.tabs.onUpdated.addListener((id, change, t) => { if (t.active && t.windowId === tab.windowId && change.status === "complete") refresh(); });
+}
+
 (async () => {
+  if (!isPanel) return settings();
   const ctx = {};
   try {
     [ctx.tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    follow(ctx.tab);
     ctx.run = async (func, args = []) => (await chrome.scripting.executeScript({ target: { tabId: ctx.tab.id }, func, args }))[0].result;
     ctx.d = await ctx.run(collect);
   } catch {
@@ -440,6 +464,7 @@ setTheme(theme);
   $("go").onclick = async () => {
     const k = saveKey(), ps = savePs();
     $("go").disabled = true;
+    busy = true;
     try {
       result = await audit(ctx, k, ps, t => $("go").textContent = t);
       localStorage.setItem(store, JSON.stringify(result));
@@ -447,6 +472,8 @@ setTheme(theme);
       $("report").hidden = false;
     } catch (e) { view.prepend(el("p", e.message)); }
     $("go").disabled = false; $("go").textContent = "Run full audit";
+    busy = false;
+    if (stale) view.prepend(el("p", "You moved to another page. This result is for " + ctx.d.url));
   };
 
   $("report").onclick = () => {

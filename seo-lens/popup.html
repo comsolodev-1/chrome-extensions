@@ -32,8 +32,10 @@ table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}td{text-
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#23272f;--page:#1a1d23;--fg:#dde1e7;--mute:#a2a9b4;--line:#353a44;--fail:#e79089;--warn:#d9b26a;--pass:#7fc4a0;--accent:#8db4e8;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#23272f;--page:#1a1d23;--fg:#dde1e7;--mute:#a2a9b4;--line:#353a44;--fail:#e79089;--warn:#d9b26a;--pass:#7fc4a0;--accent:#8db4e8;color-scheme:dark}
 #go{color:var(--bg)}header div:nth-child(2){flex:1}#theme{display:flex;align-self:flex-start;border:1px solid var(--line);border-radius:8px;padding:2px}#theme button{border:0;padding:5px 6px;display:flex;color:var(--mute);border-radius:6px}#theme button[aria-pressed=true]{background:var(--page);color:var(--accent)}select{font:inherit;font-size:12px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit}
+body.panel{width:auto;min-height:0;max-width:720px;margin:0 auto}.panel #setup,.panel #theme{display:none}.settings{min-height:0!important}.settings #go,.settings #view,.settings #report,.settings #score,.settings #url,.panel #open{display:none}#open{width:100%;margin-top:10px;padding:10px;font-weight:600;background:var(--accent);border-color:var(--accent);color:var(--bg)}
 </style>
 <header><div id="score"></div><div><b id="sum">Checking page</b><br><small id="url"></small></div><div id="theme" role="group" aria-label="Theme"><button type="button" data-set="auto" title="Auto theme" aria-label="Auto theme"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button><button type="button" data-set="light" title="Light theme" aria-label="Light theme"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></button><button type="button" data-set="dark" title="Dark theme" aria-label="Dark theme"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button></div></header>
+<button id="open">Open audit side panel</button>
 <button id="go">Run full audit</button>
 <details id="setup"><summary>API keys</summary>
 <label for="key"><span>Gemini (for AI)</span><a href="https://aistudio.google.com/apikey" target="_blank">Get key</a></label>
@@ -41,7 +43,7 @@ table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}td{text-
 <label for="pskey"><span>PageSpeed (optional)</span><a href="https://developers.google.com/speed/docs/insights/v5/get-started" target="_blank">Get key</a></label>
 <input id="pskey" type="password" placeholder="Paste PageSpeed API key">
 <p class="m">Saved keys are never shown again. They stay unencrypted in this browser.</p>
-<p class="m">An audit sends page text, a screenshot and the address to Google. Keep this popup open while it runs.</p></details>
+<p class="m">An audit sends page text, a screenshot and the address to Google. Keep the side panel open while it runs.</p></details>
 <main id="view"></main>
 <p><button id="report" hidden>Download report</button></p>
 <script src="popup.js"></script>

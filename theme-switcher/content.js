@@ -5,12 +5,14 @@
   function apply(settings) {
     clearInterval(popupTimer);
     document.querySelectorAll("[data-ss-popup]").forEach(n => n.removeAttribute("data-ss-popup"));
-    const { globalTheme = "none", sites = {}, effects = true, custom = { color: "#6c5ce7", emoji: "✨" } } = settings;
+    const { globalTheme = "none", sites = {}, effects = true, custom, themes } = settings;
+    const mine = themes ?? (custom ? [{ id: "custom", ...custom }] : []);
     const key = sites[location.hostname] ?? globalTheme;
-    const theme = key === "custom" ? customTheme(custom) : THEMES[key] || THEMES.none;
+    const saved = mine.find(t => t.id === key);
+    const theme = saved ? customTheme(saved) : THEMES[key] || THEMES.none;
     document.querySelectorAll("#ss-style, #ss-layer").forEach(el => el.remove());
     // Frames are already inverted along with the parent page.
-    if (!isTop || key === "none") return;
+    if (!isTop || theme === THEMES.none) return;
 
     style = document.createElement("style");
     style.id = "ss-style";

@@ -10,11 +10,13 @@ const $ = id => document.getElementById(id);
     if (/^https?:$/.test(url.protocol)) host = url.hostname;
   } catch {}
 
-  const state = { globalTheme: "none", sites: {}, effects: true, custom: { color: "#6c5ce7", emoji: "✨" },
+  const state = { globalTheme: "none", sites: {}, effects: true,
     ...(await chrome.storage.local.get(null)) };
   const save = () => chrome.storage.local.set(state);
   let scope = host ? "site" : "all";
   state.before ??= {};
+  // Keep the single custom theme from earlier versions.
+  state.themes ??= state.custom ? [{ id: "custom", name: "My theme", ...state.custom }] : [];
   const current = () => scope === "site" ? state.sites[host] ?? state.globalTheme : state.globalTheme;
   const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
@@ -28,10 +30,10 @@ const $ = id => document.getElementById(id);
 
   function render() {
     const active = current();
-    const all = { ...THEMES, custom: customTheme(state.custom) };
+    const all = { ...THEMES, ...Object.fromEntries(state.themes.map(t => [t.id, customTheme(t)])) };
     delete all.none; // the switch turns themes off
     const theme = all[active];
-    const accent = active === "custom" ? state.custom.color : theme?.accent
+    const accent = theme?.accent
       || (active === "dark" ? "#3d4a8a" : "#6c5ce7");
     document.documentElement.style.setProperty("--a", accent);
     $("where").textContent = scope === "all" ? "All sites" : host;
@@ -50,7 +52,7 @@ const $ = id => document.getElementById(id);
       .filter(([, t]) => t.name.toLowerCase().includes(q))
       .map(([key, t]) => {
         const b = document.createElement("button");
-        b.innerHTML = icon(ICONS[key]);
+        b.innerHTML = icon(ICONS[key] || ICONS.custom);
         b.append(t.name);
         b.setAttribute("aria-pressed", key === active);
         b.onclick = () => choose(key);
@@ -89,20 +91,72 @@ const $ = id => document.getElementById(id);
   $("effects").checked = state.effects;
   $("effects").onchange = e => { state.effects = e.target.checked; save(); };
 
-  for (const id of ["color", "emoji"]) {
-    $(id).value = state.custom[id];
-    $(id).onchange = e => {
-      state.custom[id] = e.target.value;
-      if (id === "color") delete state.custom.color2;
-      choose("custom");
-    };
+  // My themes: a saved collection with unique names.
+  let draft = {};
+  const say = text => $("status").textContent = text;
+
+  function fill(t = {}) {
+    draft = { ...t };
+    $("name").value = t.name || "";
+    $("color").value = t.color || "#6c5ce7";
+    $("emoji").value = t.emoji || "✨";
+    $("saveTheme").textContent = t.id ? "Save changes" : "Add to my themes";
+    $("cancel").hidden = !t.id;
   }
+
+  function list() {
+    $("mine").replaceChildren(...state.themes.map(t => {
+      const row = document.createElement("div");
+      row.className = "row";
+      const name = document.createElement("span");
+      name.textContent = t.name;
+      const edit = document.createElement("button");
+      edit.innerHTML = icon(ICONS.custom);
+      edit.title = edit.ariaLabel = `Edit or rename ${t.name}`;
+      edit.onclick = () => { fill(t); say(""); $("name").focus(); };
+      const del = document.createElement("button");
+      del.innerHTML = icon("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13");
+      del.title = del.ariaLabel = `Delete ${t.name}`;
+      // Two clicks, so one slip doesn't lose a theme.
+      del.onclick = () => {
+        if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = "Delete?"; return; }
+        state.themes = state.themes.filter(x => x.id !== t.id);
+        if (state.globalTheme === t.id) state.globalTheme = "none";
+        for (const h in state.sites) if (state.sites[h] === t.id) delete state.sites[h];
+        if (draft.id === t.id) fill();
+        save(); list(); render();
+      };
+      const actions = document.createElement("span");
+      actions.append(edit, del);
+      row.append(name, actions);
+      return row;
+    }));
+  }
+
+  $("color").oninput = () => delete draft.color2;
+  $("cancel").onclick = () => { fill(); say(""); };
+  $("saveTheme").onclick = () => {
+    const name = $("name").value.trim().replace(/\s+/g, " ");
+    if (!name) return say("Give your theme a name.");
+    const taken = [...Object.values(THEMES), ...state.themes.filter(t => t.id !== draft.id)]
+      .some(t => t.name.toLowerCase() === name.toLowerCase());
+    if (taken) return say(`“${name}” already exists. Try another name.`);
+    const isNew = !draft.id;
+    const theme = { ...draft, id: draft.id || `my-${Date.now()}`, name,
+      color: $("color").value, emoji: $("emoji").value.trim() || "✨" };
+    state.themes = isNew ? [...state.themes, theme] : state.themes.map(t => t.id === theme.id ? theme : t);
+    if (isNew) choose(theme.id); else { save(); render(); }
+    list();
+    fill();
+    say(`Saved “${name}”.`);
+  };
+  fill();
+  list();
   $("apiKey").value = state.apiKey || "";
   $("apiKey").onchange = e => { state.apiKey = e.target.value.trim(); save(); };
 
   $("generate").onclick = async () => {
     const wish = $("prompt").value.trim();
-    const say = text => $("status").textContent = text;
     if (!state.apiKey) return say("Add your Gemini API key in Settings first.");
     if (!wish) return say("Describe the theme you want.");
     $("generate").disabled = true;
@@ -122,11 +176,8 @@ const $ = id => document.getElementById(id);
       // Only accept real hex colors, since they go into page CSS.
       const hex = /^#[0-9a-f]{6}$/i;
       if (!hex.test(t.color) || !hex.test(t.color2)) throw new Error("Gemini sent invalid colors. Try again.");
-      state.custom = { color: t.color, color2: t.color2, emoji: [].concat(t.emoji).slice(0, 5).join(" "), rises: t.rises === true };
-      choose("custom");
-      $("color").value = state.custom.color;
-      $("emoji").value = state.custom.emoji;
-      say("Theme applied.");
+      fill({ name: wish.slice(0, 24), color: t.color, color2: t.color2, emoji: [].concat(t.emoji).slice(0, 5).join(" "), rises: t.rises === true });
+      say("Ready. Rename it if you like, then add it.");
     } catch (err) {
       say(`Could not create the theme: ${err.message}`);
     } finally {

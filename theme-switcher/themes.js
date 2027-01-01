@@ -67,7 +67,7 @@ const season = (name, icon, a, b, particles, rises = false) => ({
 THEMES.sepia = { name: "Sepia reading", icon: "📜", accent: "#8a6d3b", particles: [],
   css: "html { filter: sepia(0.55) !important; }" };
 
-const customTheme = c => season("My theme", "🎨", c.color, c.color2 || c.color, (c.emoji || "✨").split(" "), c.rises);
+const customTheme = c => season(c.name || "My theme", "🎨", c.color, c.color2 || c.color, (c.emoji || "✨").split(" "), c.rises);
 
 // Colors and greetings used by frames, popups and the loader.
 Object.assign(THEMES.christmas, { accent: "#c8102e", hello: "Merry Christmas!" });

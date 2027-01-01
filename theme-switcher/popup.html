@@ -37,6 +37,8 @@
   #others { margin: 8px 0 0; font-size: 12px; }
   #others button { color: var(--ink); text-decoration: underline; }
   #status:not(:empty) { margin: 0 0 10px; }
+  #saveTheme { flex: 1; padding: 7px; background: var(--a); color: #fff; }
+  #mine button { padding: 4px 6px; }
 </style>
 <header>
   <div class="row"><div><strong id="where"></strong><small id="now"></small></div>
@@ -57,15 +59,19 @@
   <input type="text" id="prompt" placeholder="Describe it: cozy coffee shop" aria-label="Describe your theme">
   <button id="generate">Create with Gemini</button>
   <p id="status" role="status"></p>
+  <input type="text" id="name" maxlength="24" placeholder="Theme name" aria-label="Theme name">
   <label class="row">Color <input type="color" id="color"></label>
   <label class="row">Emoji decorations <input type="text" id="emoji" maxlength="30"></label>
-  <input type="text" id="message" maxlength="80" placeholder="Your greeting message" aria-label="Your greeting message">
+  <div class="row"><button id="saveTheme"></button><button id="cancel">Cancel</button></div>
+  <strong>My themes</strong>
+  <div id="mine"></div>
 </section>
 <section id="opts">
   <label class="row">Falling decorations <input type="checkbox" id="effects"></label>
   <label class="row">Frames and popup borders <input type="checkbox" id="frame"></label>
   <label class="row">Greeting popup <input type="checkbox" id="greet"></label>
   <label class="row">Loading animation <input type="checkbox" id="loader"></label>
+  <input type="text" id="message" maxlength="80" placeholder="Your greeting message" aria-label="Your greeting message">
   <p>Gemini API key</p>
   <input type="password" id="apiKey" placeholder="Paste your key" aria-label="Gemini API key">
 </section>

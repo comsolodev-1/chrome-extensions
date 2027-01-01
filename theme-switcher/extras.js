@@ -36,7 +36,7 @@ function addExtras(layer, theme, key, opts) {
   }
   lastKey = key;
 
-  const text = message || theme.hello || `Enjoy your ${theme.name} day!`;
+  const text = message || theme.hello || `Enjoy your ${theme.name} theme!`;
   const seen = `ss-greeted:${key}:${text}`;
   try { if (!greet || sessionStorage.getItem(seen)) return; sessionStorage.setItem(seen, "1"); } catch {}
   const card = el(`right:24px;bottom:56px;max-width:260px;padding:14px 16px;border:3px solid ${color};

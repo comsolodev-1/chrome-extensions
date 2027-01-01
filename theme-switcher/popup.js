@@ -47,6 +47,13 @@ const $ = id => document.getElementById(id);
     $("others").hidden = scope !== "all" || !others;
     $("others").firstChild.textContent = `${others} site(s) keep their own setting.`;
 
+    if (active === "dark" && host) {
+      // Wait for the page to apply the change, then ask what it did.
+      setTimeout(() => chrome.tabs.sendMessage?.(tab.id, "status")
+        .then(s => { if (s?.alreadyDark && current() === "dark") $("now").textContent = "This site is already dark, so it’s left as is."; })
+        .catch(() => {}), 400);
+    }
+
     const q = $("search").value.trim().toLowerCase();
     $("themes").replaceChildren(...Object.entries(all)
       .filter(([, t]) => t.name.toLowerCase().includes(q))

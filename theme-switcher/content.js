@@ -1,6 +1,6 @@
 (() => {
   const isTop = window === window.top;
-  let style, layer;
+  let style, layer, activeKey, alreadyDark = false;
 
   function apply(settings) {
     clearInterval(popupTimer);
@@ -13,7 +13,15 @@
     const theme = adjust(base, settings.brightness);
     document.querySelectorAll("#ss-style, #ss-layer").forEach(el => el.remove());
     // Frames are already inverted along with the parent page.
+    activeKey = key;
+    alreadyDark = false;
     if (!isTop || base === THEMES.none) return;
+    if (key === "dark") {
+      // The page has to exist before its colors can be checked.
+      if (!document.body) return document.addEventListener("DOMContentLoaded", load, { once: true });
+      alreadyDark = isPageDark();
+      if (alreadyDark) return;
+    }
 
     style = document.createElement("style");
     style.id = "ss-style";
@@ -56,4 +64,20 @@
   const load = () => chrome.storage.local.get(null).then(apply);
   chrome.storage.onChanged.addListener(load);
   load();
+
+  if (isTop) {
+    // Recheck when the site finishes loading or switches its own theme.
+    let timer;
+    const recheck = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => activeKey === "dark" && load(), 200);
+    };
+    const watch = new MutationObserver(recheck);
+    const start = () => [document.documentElement, document.body]
+      .forEach(node => node && watch.observe(node, { attributes: true }));
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+    start();
+    addEventListener("load", recheck);
+    chrome.runtime?.onMessage.addListener((msg, sender, reply) => msg === "status" && reply({ alreadyDark }));
+  }
 })();

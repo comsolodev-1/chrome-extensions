@@ -40,6 +40,13 @@
   #saveTheme { flex: 1; padding: 7px; background: var(--a); color: #fff; }
   #mine button { padding: 4px 6px; }
   #brightness { width: 100%; accent-color: var(--a); }
+  #name { margin: 4px 0 8px; }
+  #name[aria-invalid="true"] { border: 2px solid light-dark(#c62828, #ff8a80); }
+  #nameError, label b { color: light-dark(#c62828, #ff8a80); }
+  #nameError { margin: -4px 0 8px; }
+  #nameError:empty { display: none; }
+  #toast { position: fixed; bottom: 12px; left: 16px; right: 16px; padding: 9px; border-radius: 8px; background: #1f7a4d; color: #fff; text-align: center; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  #toast.show { opacity: 1; }
 </style>
 <header>
   <div class="row"><div><strong id="where"></strong><small id="now"></small></div>
@@ -60,7 +67,9 @@
   <input type="text" id="prompt" placeholder="Describe it: cozy coffee shop" aria-label="Describe your theme">
   <button id="generate">Create with Gemini</button>
   <p id="status" role="status"></p>
-  <input type="text" id="name" maxlength="24" placeholder="Theme name" aria-label="Theme name">
+  <label for="name">Theme name <b aria-hidden="true">*</b> <small>required</small></label>
+  <input type="text" id="name" maxlength="24" placeholder="e.g. Coffee break" required aria-describedby="nameError">
+  <p id="nameError" role="alert"></p>
   <label class="row">Color <input type="color" id="color"></label>
   <label class="row">Emoji decorations <input type="text" id="emoji" maxlength="30"></label>
   <div class="row"><button id="saveTheme"></button><button id="cancel">Cancel</button></div>
@@ -79,6 +88,7 @@
   <p>Gemini API key</p>
   <input type="password" id="apiKey" placeholder="Paste your key" aria-label="Gemini API key">
 </section>
+<div id="toast" role="status"></div>
 <script src="themes.js"></script>
 <script src="icons.js"></script>
 <script src="popup.js"></script>

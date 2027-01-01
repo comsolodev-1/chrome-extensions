@@ -105,7 +105,22 @@ const $ = id => document.getElementById(id);
   let draft = {};
   const say = text => $("status").textContent = text;
 
+  let toastTimer;
+  function toast(text) {
+    $("toast").textContent = text;
+    $("toast").classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2500);
+  }
+
+  function nameError(text = "") {
+    $("nameError").textContent = text;
+    $("name").setAttribute("aria-invalid", Boolean(text));
+    if (text) { $("name").focus(); $("name").scrollIntoView({ block: "center" }); }
+  }
+
   function fill(t = {}) {
+    nameError();
     draft = { ...t };
     $("name").value = t.name || "";
     $("color").value = t.color || "#6c5ce7";
@@ -143,14 +158,15 @@ const $ = id => document.getElementById(id);
     }));
   }
 
+  $("name").oninput = () => nameError();
   $("color").oninput = () => delete draft.color2;
   $("cancel").onclick = () => { fill(); say(""); };
   $("saveTheme").onclick = () => {
     const name = $("name").value.trim().replace(/\s+/g, " ");
-    if (!name) return say("Give your theme a name.");
+    if (!name) return nameError("Type a name to save your theme.");
     const taken = [...Object.values(THEMES), ...state.themes.filter(t => t.id !== draft.id)]
       .some(t => t.name.toLowerCase() === name.toLowerCase());
-    if (taken) return say(`“${name}” already exists. Try another name.`);
+    if (taken) return nameError(`“${name}” already exists. Try another name.`);
     const isNew = !draft.id;
     const theme = { ...draft, id: draft.id || `my-${Date.now()}`, name,
       color: $("color").value, emoji: $("emoji").value.trim() || "✨" };
@@ -158,7 +174,8 @@ const $ = id => document.getElementById(id);
     if (isNew) choose(theme.id); else { save(); render(); }
     list();
     fill();
-    say(`Saved “${name}”.`);
+    say("");
+    toast(`Saved “${name}”`);
   };
   fill();
   list();

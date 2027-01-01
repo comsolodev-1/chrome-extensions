@@ -408,12 +408,13 @@ function draw(v, ctx, r) {
 
 // Theme: applied first so the popup doesn't flash the wrong colors
 const theme = localStorage.getItem("theme") || "auto";
-document.documentElement.dataset.theme = theme;
-$("theme").value = theme;
-$("theme").onchange = e => {
-  localStorage.setItem("theme", e.target.value);
-  document.documentElement.dataset.theme = e.target.value;
-};
+function setTheme(value) {
+  localStorage.setItem("theme", value);
+  document.documentElement.dataset.theme = value;
+  for (const b of $("theme").children) b.setAttribute("aria-pressed", b.dataset.set === value);
+}
+for (const b of $("theme").children) b.onclick = () => setTheme(b.dataset.set);
+setTheme(theme);
 
 (async () => {
   const ctx = {};
@@ -453,7 +454,7 @@ $("theme").onchange = e => {
     const meta = page.createElement("meta"); meta.setAttribute("charset", "utf-8"); page.head.prepend(meta);
     const view2 = page.createElement("meta"); view2.name = "viewport"; view2.content = "width=device-width, initial-scale=1";
     page.head.append(view2, el("style", REPORT_CSS));
-    page.documentElement.dataset.theme = $("theme").value;
+    page.documentElement.dataset.theme = document.documentElement.dataset.theme;
     const body = el("div"); draw(body, ctx, result);
     body.querySelectorAll("button").forEach(b => b.remove());
     body.querySelectorAll("details").forEach(x => x.setAttribute("open", ""));

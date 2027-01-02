@@ -49,7 +49,7 @@ $('auth').onsubmit = async e => {
   catch { return say('Wrong master password. Try again.'); }
   if (!vault) await save();
   await chrome.storage.session.set({ key: await exportKey(key) });
-  touch(); say(''); $('auth').reset(); render();
+  touch(); say(''); $('auth').reset(); setEye($('master'), false); setEye($('confirm'), false); render();
 };
 
 async function render() {
@@ -122,7 +122,7 @@ async function copy(text, note) { await navigator.clipboard.writeText(text); say
 function editEntry(x = {}) {
   editingId = x.id || null;
   $('url').value = x.url || ''; $('user').value = x.user || ''; $('pass').value = x.pass || '';
-  $('pass').type = 'password'; say(''); show('edit');
+  setEye($('pass'), false); say(''); show('edit');
 }
 
 // Runs inside the web page, so it must be self-contained.
@@ -173,8 +173,7 @@ $('edit').onsubmit = async e => {
 };
 $('add').onclick = async () => editEntry({ url: originOf((await activeTab())?.url) });
 $('cancel').onclick = () => { say(''); render(); };
-$('gen').onclick = () => { $('pass').value = generate(); $('pass').type = 'text'; };
-$('show').onclick = () => { $('pass').type = $('pass').type === 'text' ? 'password' : 'text'; };
+$('gen').onclick = () => { $('pass').value = generate(); setEye($('pass'), true); };
 $('search').oninput = render;
 $('lock').onclick = lock;
 $('export').onclick = async () => {
@@ -190,4 +189,22 @@ $('restore').onchange = async e => {
     await start(); say('Backup restored. Unlock it with its master password.');
   } catch { say('That file is not a Strongbox backup.'); }
 };
+// Eye toggles for every password field.
+function setEye(input, visible) {
+  input.type = visible ? 'text' : 'password';
+  const b = input.nextElementSibling;
+  b.setAttribute('aria-pressed', visible);
+  b.title = visible ? 'Hide password' : 'Show password';
+  b.setAttribute('aria-label', b.title);
+}
+for (const input of document.querySelectorAll('input[type=password]')) {
+  const wrap = document.createElement('div'), b = document.createElement('button');
+  wrap.className = 'pw';
+  b.type = 'button'; b.className = 'eye';
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg>';
+  b.onclick = () => setEye(input, input.type === 'password');
+  input.before(wrap);
+  wrap.append(input, b);
+  setEye(input, false);
+}
 start();

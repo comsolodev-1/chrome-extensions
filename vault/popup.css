@@ -27,3 +27,8 @@ li button { padding: 4px 8px; font-size: 12px; border-radius: 8px; }
 #export { background: none; border: 0; color: var(--muted); font-size: 12px; text-decoration: underline; }
 #offer { display: grid; gap: 8px; padding: 12px; background: var(--card); border: 2px solid var(--brass); border-radius: 12px; overflow-wrap: anywhere; }
 #msg:not(:empty) { margin: 10px 16px 0; padding: 8px 12px; border-left: 3px solid var(--brass); background: var(--card); border-radius: 6px; }
+.pw { position: relative; display: grid; }
+.pw:has(input[hidden]) { display: none; }
+.pw input { padding-right: 44px; }
+.eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; padding: 6px; border: 0; background: none; color: var(--muted); }
+.eye[aria-pressed="false"] .slash { display: none; }

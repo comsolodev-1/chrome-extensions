@@ -24,18 +24,19 @@ b{color:var(--err)}
 details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 summary{cursor:pointer}
 #teach{margin-top:6px}
+button svg{width:18px;height:18px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 <h1>Writing checker</h1>
 <textarea id="text" aria-label="Your writing" placeholder="Type or paste your writing"></textarea>
 <p id="count"></p>
-<div class="row"><button id="check">Check writing</button><button id="deep">Deeper check</button></div>
-<div class="row"><button id="all">Fix all</button><button id="copy">Copy text</button></div>
+<div class="row"><button id="check" title="Check writing" aria-label="Check writing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg> Check</button><button id="deep" title="Deeper check with the model" aria-label="Deeper check with the model"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.500 18.500h5"/></svg> Deep</button></div>
+<div class="row"><button id="all" title="Fix all" aria-label="Fix all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L15 9M13 7l4 4M19 3v4M17 5h4M7 4v4M5 6h4"/></svg></button><button id="copy" title="Copy text" aria-label="Copy text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg></button></div>
 <p id="status" role="status"></p>
 <ul id="list"></ul>
 <p id="result" role="status"></p>
 <button id="use" hidden>Use this version</button>
 <details><summary>Teach it a word</summary>
-<input id="wrong" placeholder="Wrong word"><input id="right" placeholder="Correct word"><button id="teach">Save word</button>
+<input id="wrong" placeholder="Wrong word"><input id="right" placeholder="Correct word"><button id="teach" title="Save word" aria-label="Save word"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg></button>
 </details>
 <script src="rules.js"></script>
 <script src="popup.js"></script>

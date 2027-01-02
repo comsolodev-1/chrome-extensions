@@ -32,3 +32,6 @@ li button { padding: 4px 8px; font-size: 12px; border-radius: 8px; }
 .pw input { padding-right: 44px; }
 .eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; padding: 6px; border: 0; background: none; color: var(--muted); }
 .eye[aria-pressed="false"] .slash { display: none; }
+button svg { display: block; margin: auto; }
+li button { min-height: 30px; }
+#gen { justify-self: start; flex: 0; }

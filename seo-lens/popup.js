@@ -540,6 +540,8 @@ function makePdf({ d, checks, kw }, total, r) {
 (async () => {
   if (!isPanel) return settings().catch(e => { $("host").textContent = `Error: ${e.message}`; });
   const ctx = {};
+  $("notice").hidden = !!localStorage.getItem("closeNotice"); // shown until acknowledged
+  $("gotit").onclick = () => { localStorage.setItem("closeNotice", "1"); $("notice").hidden = true; };
   $("gear").onclick = async () => {
     const gear = $("gear"), close = () => { gear.setAttribute("aria-pressed", "false"); $("status").textContent = ""; };
     gear.setAttribute("aria-pressed", "true");

@@ -16,3 +16,21 @@ chrome.tabs.onUpdated.addListener((id, change, tab) => { if (change.url || chang
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg === "open-panel" && sender.tab) chrome.sidePanel.open({ tabId: sender.tab.id }).catch(() => {});
 });
+
+// Closing the panel switches that site off. Remember which site each open panel is for.
+const originOf = async tabId => new URL((await chrome.tabs.get(tabId)).url).origin;
+chrome.sidePanel.onOpened?.addListener(async ({ tabId }) => {
+  if (tabId) await chrome.storage.session.set({ [tabId]: await originOf(tabId) });
+});
+chrome.sidePanel.onClosed?.addListener(async ({ tabId }) => {
+  if (!tabId) return;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    const origin = (await chrome.storage.session.get(String(tabId)))[tabId];
+    // Ignore switching tabs or leaving the site; only a close by the user counts
+    if (!tab.active || new URL(tab.url).origin !== origin) return;
+    const { sites = [] } = await chrome.storage.local.get("sites");
+    await chrome.storage.local.set({ sites: sites.filter(s => s !== origin) });
+    await apply(tab);
+  } catch {} // the tab itself was closed
+});

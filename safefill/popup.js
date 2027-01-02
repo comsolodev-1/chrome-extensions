@@ -1,9 +1,6 @@
-const FIELDS = {firstName:'First name', middleName:'Middle name', lastName:'Last name', suffix:'Suffix',
-  email:'Email', phone:'Mobile number', birthdate:'Birthdate', address:'Street address', barangay:'Barangay',
-  city:'City', province:'Province', zip:'ZIP code', country:'Country', company:'Company', jobTitle:'Job title'};
 const $ = id => document.getElementById(id);
 const say = t => $('msg').textContent = t;
-let profile = {}, tabId, apiKey = '', unknown = [];
+let windowId, profile = {}, tabId, apiKey = '', unknown = [];
 const MODEL = 'gemini-3.5-flash-lite';
 const KEYS = [...Object.keys(FIELDS), 'fullName', 'middleInitial'];
 const nameOf = k => FIELDS[k] || (k === 'fullName' ? 'Full name' : 'Middle initial');
@@ -14,46 +11,6 @@ function row(label, ...nodes) {
   return r;
 }
 
-const button = (text, onclick) => {
-  const b = document.createElement('button');
-  b.type = 'button'; b.textContent = text; b.onclick = onclick;
-  return b;
-};
-
-// Saved values are never written back into the popup.
-function show(key, r) {
-  const name = document.createElement('span'), state = document.createElement('b');
-  name.textContent = FIELDS[key]; state.textContent = profile[key] ? 'Saved, hidden' : 'Not set';
-  r.replaceChildren(name, state, button(profile[key] ? 'Change' : 'Add', () => edit(key, r)));
-}
-
-function edit(key, r) {
-  const name = document.createElement('span'), i = document.createElement('input');
-  name.textContent = FIELDS[key];
-  i.type = key === 'birthdate' ? 'date' : 'text';
-  i.autocomplete = 'off';
-  i.setAttribute('aria-label', FIELDS[key]);
-  i.placeholder = profile[key] ? 'New value (empty removes)' : 'Type here';
-  const save = async () => {
-    const value = i.value.trim();
-    if (value) profile[key] = value; else delete profile[key];
-    await chrome.storage.local.set({profile});
-    reset(); show(key, r);
-  };
-  i.onkeydown = e => { if (e.key === 'Enter') save(); };
-  r.replaceChildren(name, i, button('Save', save), button('Cancel', () => show(key, r)));
-  i.focus();
-}
-
-chrome.storage.local.get(['profile', 'apiKey']).then(d => {
-  apiKey = d.apiKey || ''; showKey();
-  profile = d.profile || {};
-  for (const key of Object.keys(FIELDS)) {
-    const r = document.createElement('div');
-    r.className = 'row'; show(key, r); $('profile').append(r);
-  }
-});
-
 function reset() { $('preview').replaceChildren(); $('fill').hidden = $('ai').hidden = true; }
 
 function addMatch(m, checked, note = '') {
@@ -61,25 +18,6 @@ function addMatch(m, checked, note = '') {
   box.type = 'checkbox'; box.checked = checked; box.value = m.id; v.textContent = nameOf(m.key) + note;
   $('preview').append(row(m.label, box, v));
   $('fill').hidden = false;
-}
-
-function showKey() {
-  const name = document.createElement('span'), state = document.createElement('b');
-  name.textContent = 'Gemini API key'; state.textContent = apiKey ? 'Saved, hidden' : 'Not set';
-  const r = document.createElement('div');
-  r.className = 'row';
-  r.append(name, state, button(apiKey ? 'Change' : 'Add', () => {
-    const i = document.createElement('input');
-    i.type = 'password'; i.placeholder = 'Paste key (empty removes)';
-    i.setAttribute('aria-label', 'Gemini API key');
-    r.replaceChildren(name, i, button('Save', async () => {
-      apiKey = i.value.trim();
-      await chrome.storage.local.set({apiKey});
-      reset(); showKey();
-    }), button('Cancel', showKey));
-    i.focus();
-  }));
-  $('key').replaceChildren(r);
 }
 
 // Only field labels go to Google, never your saved details.
@@ -140,4 +78,12 @@ $('fill').onclick = guard(async () => {
   reset(); say(`Filled ${n} field(s). Look them over, then submit yourself.`);
 });
 $('undo').onclick = guard(async () => say(`Cleared ${await run('undo')} field(s).`));
-$('clear').onclick = async () => { await chrome.storage.local.remove(['profile', 'apiKey']); location.reload(); };
+
+const load = () => chrome.storage.local.get(['profile', 'apiKey']).then(d => {
+  profile = d.profile || {}; apiKey = d.apiKey || '';
+});
+load();
+chrome.storage.onChanged.addListener(() => { load(); reset(); say(''); });
+chrome.windows.getCurrent().then(w => windowId = w.id);
+$('edit').onclick = () => chrome.sidePanel.open({windowId}).then(() => window.close())
+  .catch(() => say('Could not open the side panel.'));

@@ -62,16 +62,23 @@ async function render() {
   $('items').replaceChildren(...found.map(x => {
     const li = document.createElement('li'), row = document.createElement('div');
     const reused = entries.some(y => y.id !== x.id && y.pass === x.pass);
-    li.textContent = `${new URL(x.url).host}: ${x.user || '(no username)'}${reused ? ' ⚠ Reused password' : ''}`;
+    const add = (tag, text) => li.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
+    const host = new URL(x.url).host;
+    li.dataset.letter = host.replace(/^www\./, '')[0].toUpperCase();
+    add('strong', host);
+    add('small', x.user || '(no username)');
+    if (reused) { add('em', '⚠ Reused password').style.gridColumn = '2'; }
     row.className = 'row';
     const btn = (label, fn) => {
       const b = document.createElement('button');
-      b.textContent = label; b.onclick = () => { touch(); fn(); };
+      b.textContent = label;
+      if (label === 'User' || label === 'Password') b.title = 'Copy ' + label.toLowerCase();
+      if (label === 'User' || label === 'Password') b.textContent = '⧉ ' + label; b.onclick = () => { touch(); fn(); };
       row.append(b);
     };
     if (x.url === here) btn('Fill', () => fill(x));
-    btn('Copy user', () => copy(x.user, 'Username copied.'));
-    btn('Copy password', () => copy(x.pass, 'Password copied. Clear your clipboard after pasting.'));
+    btn('User', () => copy(x.user, 'Username copied.'));
+    btn('Password', () => copy(x.pass, 'Password copied. Clear your clipboard after pasting.'));
     btn('Edit', () => editEntry(x));
     btn('Delete', async () => {
       const b = row.lastChild;

@@ -25,6 +25,9 @@ label{display:block;margin-top:10px}
 #ai::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
 #ai:checked{background:var(--accent)}#ai:checked::after{left:21px}
 small,#keyMsg{color:var(--mute)}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+#check,#trust{flex:1;width:auto;margin:0;height:44px}
+summary{list-style:none;text-align:center}
 </style>
 <header id="head">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z"/><path class="mark safe-m" d="M8 12l3 3 5-6"/><path class="mark warn-m" d="M12 7v6M12 16.5v.1"/></svg>
@@ -32,10 +35,10 @@ small,#keyMsg{color:var(--mute)}
 </header>
 <main>
   <section><ul id="reasons"></ul></section>
-  <button id="check">Check with AI</button>
-  <button id="trust">Trust this site</button>
+  <div class="row"><button id="check" title="Check with AI" aria-label="Check with AI"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 15v6M16 18h6"/></svg></button>
+  <button id="trust" title="Trust this site" aria-label="Trust this site"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4"/></svg></button></div>
   <section style="margin-top:10px"><label class="row" style="margin:0">Auto AI check on risky pages <input type="checkbox" id="ai"></label></section>
-  <details><summary>Settings</summary>
+  <details><summary title="Settings" aria-label="Settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></svg></summary>
   <label>Theme <select id="theme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <label>Model <select id="model">
     <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (fast)</option>
@@ -46,10 +49,10 @@ small,#keyMsg{color:var(--mute)}
   <div id="keyEntry">
     <label for="key">Gemini API key</label>
     <div style="display:flex;gap:6px"><input type="password" id="key" placeholder="Paste your key" autocomplete="off">
-    <button id="eye" style="width:auto" aria-label="Show key">👁</button></div>
-    <button id="save">Save key</button>
+    <button id="eye" style="width:auto" aria-label="Show key" title="Show key"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z"/></svg></button></div>
+    <button id="save" title="Save key" aria-label="Save key"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>
   </div>
-  <div id="keySaved" hidden><p>API key saved.</p><button id="change">Change key</button></div>
+  <div id="keySaved" hidden><p>API key saved.</p><button id="change" title="Change key" aria-label="Change key"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button></div>
   <p id="keyMsg" role="status"></p>
   <small>AI checks send the page address, title and some page text to Google.</small>
 </details>

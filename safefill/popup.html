@@ -23,8 +23,17 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0 8px}
 #msg:empty{display:none}
 #key .row{border:0;flex-wrap:wrap;align-items:center}
 #key input{border-bottom:1px solid var(--line)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+header h1{margin:0}
+.support{display:flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--line);border-radius:99px;color:var(--ink);font-weight:600;text-decoration:none}
+.support:hover{border-color:var(--pen)}
 </style>
+<header>
 <h1>SafeFill</h1>
+<a class="support" href="https://reynymark.is-a.dev" target="_blank" rel="noopener noreferrer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>
+Support</a>
+</header>
 <p id="hint"></p>
 <button class="main wide" id="scan" hidden>Fill this page</button>
 <p id="msg" role="status"></p>

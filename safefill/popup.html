@@ -21,6 +21,8 @@ button:disabled{opacity:.5;cursor:default}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 hr{border:0;border-top:1px solid var(--line);margin:14px 0 8px}
 #msg:empty{display:none}
+#key .row{border:0;flex-wrap:wrap;align-items:center}
+#key input{border-bottom:1px solid var(--line)}
 </style>
 <h1>SafeFill</h1>
 <p id="hint"></p>
@@ -33,5 +35,6 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0 8px}
 <button class="wide" id="undo" hidden>Undo fill</button>
 <hr>
 <button id="edit" class="link">Edit my details</button>
+<div id="key"></div>
 <script src="fields.js"></script>
 <script src="popup.js"></script>

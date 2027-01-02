@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let profile = {}, apiKey = '';
+let profile = {};
 
 const button = (text, onclick) => {
   const b = document.createElement('button');
@@ -32,8 +32,8 @@ function edit(key, r) {
   i.focus();
 }
 
-chrome.storage.local.get(['profile', 'apiKey']).then(d => {
-  apiKey = d.apiKey || ''; showKey();
+chrome.storage.local.get('profile').then(d => {
+  
   profile = d.profile || {};
   for (const key of Object.keys(FIELDS)) {
     const r = document.createElement('div');
@@ -41,26 +41,7 @@ chrome.storage.local.get(['profile', 'apiKey']).then(d => {
   }
 });
 
-function showKey() {
-  const name = document.createElement('span'), state = document.createElement('b');
-  name.textContent = 'Gemini API key'; state.textContent = apiKey ? 'Saved, hidden' : 'Not set';
-  const r = document.createElement('div');
-  r.className = 'row';
-  r.append(name, state, button(apiKey ? 'Change' : 'Add', () => {
-    const i = document.createElement('input');
-    i.type = 'password'; i.placeholder = 'Paste key (empty removes)';
-    i.setAttribute('aria-label', 'Gemini API key');
-    r.replaceChildren(name, i, button('Save', async () => {
-      apiKey = i.value.trim();
-      await chrome.storage.local.set({apiKey});
-      showKey();
-    }), button('Cancel', showKey));
-    i.focus();
-  }));
-  $('key').replaceChildren(r);
-}
-
 $('clear').onclick = async () => {
   if ($('clear').textContent !== 'Click again to erase') { $('clear').textContent = 'Click again to erase'; return; }
-  await chrome.storage.local.remove(['profile', 'apiKey']); location.reload();
+  await chrome.storage.local.remove('profile'); location.reload();
 };

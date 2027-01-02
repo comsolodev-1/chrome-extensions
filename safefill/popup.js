@@ -79,9 +79,36 @@ $('fill').onclick = guard(async () => {
 });
 $('undo').onclick = guard(async () => { const n = await run('undo'); canUndo = false; sync(); say(`Cleared ${n} field(s).`); });
 
+const button = (text, onclick) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = text; b.onclick = onclick;
+  return b;
+};
+
+function showKey() {
+  const name = document.createElement('span'), state = document.createElement('b');
+  name.textContent = 'Gemini API key'; state.textContent = apiKey ? 'Saved, hidden' : 'Not set';
+  const r = document.createElement('div');
+  r.className = 'row';
+  r.append(name, state, button(apiKey ? 'Change' : 'Add', () => {
+    const i = document.createElement('input');
+    i.type = 'password'; i.placeholder = 'Paste key (empty removes)';
+    i.setAttribute('aria-label', 'Gemini API key');
+    const save = async () => {
+      apiKey = i.value.trim();
+      await chrome.storage.local.set({apiKey});
+      showKey();
+    };
+    i.onkeydown = e => { if (e.key === 'Enter') save(); };
+    r.replaceChildren(name, i, button('Save', save), button('Cancel', showKey));
+    i.focus();
+  }));
+  $('key').replaceChildren(r);
+}
+
 const load = () => chrome.storage.local.get(['profile', 'apiKey']).then(d => {
   profile = d.profile || {}; apiKey = d.apiKey || '';
-  sync();
+  showKey(); sync();
 });
 load();
 chrome.storage.onChanged.addListener(() => { load(); reset(); say(''); });

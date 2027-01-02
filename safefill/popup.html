@@ -14,14 +14,24 @@ button.main{background:var(--pen);color:var(--bg)}
 .row input:not([type=checkbox]){flex:1;min-width:0;font:inherit;border:0;background:none;color:var(--pen)}
 #msg{color:var(--warn)}
 summary{cursor:pointer;margin-top:14px;font-weight:600}
+[hidden]{display:none!important}
+.wide{display:block;width:100%;margin-top:8px;padding:10px}
+.link{border:0;padding:4px 0;text-decoration:underline}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0 8px}
+#msg:empty{display:none}
 </style>
 <h1>SafeFill</h1>
-<button class="main" id="scan">Check this page</button>
-<button id="undo">Undo fill</button>
+<p id="hint"></p>
+<button class="main wide" id="scan" hidden>Fill this page</button>
 <p id="msg" role="status"></p>
 <div id="preview"></div>
-<button id="ai" hidden></button>
-<button class="main" id="fill" hidden>Fill checked fields</button>
-<p><button id="edit">Edit my details</button></p>
+<button class="wide" id="ai" hidden></button>
+<button class="main wide" id="fill" hidden></button>
+<button class="link" id="cancel" hidden>Cancel</button>
+<button class="wide" id="undo" hidden>Undo fill</button>
+<hr>
+<button id="edit" class="link">Edit my details</button>
 <script src="fields.js"></script>
 <script src="popup.js"></script>

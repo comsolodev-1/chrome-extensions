@@ -75,15 +75,38 @@ $('ai').onclick = async () => {
 $('fill').onclick = guard(async () => {
   const ids = [...$('preview').querySelectorAll('input:checked')].map(b => +b.value);
   const n = await run('fill', ids);
-  reset(); say(`Filled ${n} field(s). Look them over, then submit yourself.`);
+  canUndo = n > 0; reset(); say(`Filled ${n} field(s). Look them over, then submit yourself.`);
 });
-$('undo').onclick = guard(async () => say(`Cleared ${await run('undo')} field(s).`));
+$('undo').onclick = guard(async () => { const n = await run('undo'); canUndo = false; sync(); say(`Cleared ${n} field(s).`); });
 
 const load = () => chrome.storage.local.get(['profile', 'apiKey']).then(d => {
   profile = d.profile || {}; apiKey = d.apiKey || '';
+  sync();
 });
 load();
 chrome.storage.onChanged.addListener(() => { load(); reset(); say(''); });
 chrome.windows.getCurrent().then(w => windowId = w.id);
 $('edit').onclick = () => chrome.sidePanel.open({windowId}).then(() => window.close())
   .catch(() => say('Could not open the side panel.'));
+
+// Show only what makes sense right now.
+let canUndo = false;
+function sync() {
+  const saved = Object.keys(profile).length > 0;
+  const reviewing = $('preview').children.length > 0;
+  const ticked = $('preview').querySelectorAll('input:checked').length;
+  $('hint').textContent = !saved ? 'Start by adding your details. You only do this once.'
+    : reviewing ? 'Untick anything you don\u2019t want filled.'
+    : 'You\u2019ll see a preview before anything is typed.';
+  $('scan').hidden = !saved || reviewing;
+  $('fill').hidden = $('cancel').hidden = !reviewing;
+  $('fill').textContent = `Fill ${ticked} field${ticked === 1 ? '' : 's'}`;
+  $('fill').disabled = !ticked;
+  $('undo').hidden = !canUndo || reviewing;
+  $('edit').textContent = saved ? 'Edit my details' : 'Add my details';
+  $('edit').className = saved ? 'link' : 'main wide';
+}
+new MutationObserver(sync).observe($('preview'), {childList: true});
+$('preview').onchange = sync;
+$('cancel').onclick = () => { reset(); say(''); };
+run('pending').then(n => { canUndo = n > 0; sync(); }).catch(() => {});

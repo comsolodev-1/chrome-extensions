@@ -109,6 +109,7 @@ window.safeFill ||= (() => {
       }
       return history.length;
     },
+    pending: () => history.length,
     undo() {
       const mine = history.filter(h => h.el.isConnected && h.el.value === h.after);
       mine.forEach(h => set(h.el, h.before));

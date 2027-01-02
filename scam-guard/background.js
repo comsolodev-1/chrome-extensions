@@ -8,6 +8,8 @@ const BRANDS = {
 const BAIT = [/you(’|')?ve won|you have won|claim your (prize|reward)/i,
   /account (has been |is )?(suspended|locked|limited)/i,
   /(send|enter|share).{0,20}(otp|mpin)/i, /verify.{0,30}within \d+ (hours|minutes)/i];
+// keep the key out of reach of content scripts
+chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 const under = (host, d) => host === d || host.endsWith('.' + d);
 
 function localCheck(url, text, hasPassword) {

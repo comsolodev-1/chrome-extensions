@@ -23,17 +23,36 @@ const rescan = force => chrome.tabs.sendMessage(tab.id, { type: 'rescan', force 
   const s = await chrome.storage.local.get(['ai', 'model', 'key']);
   $('ai').checked = !!s.ai;
   if (s.model) $('model').value = s.model;
-  $('key').value = s.key || '';
+  showKey(!!s.key);
   const saved = (await chrome.storage.session.get('tab' + tab.id))['tab' + tab.id];
   saved ? show(saved) : rescan(false);
 })();
 
 $('ai').onchange = () => chrome.storage.local.set({ ai: $('ai').checked });
 $('model').onchange = () => chrome.storage.local.set({ model: $('model').value });
-$('key').onchange = () => chrome.storage.local.set({ key: $('key').value.trim() });
+
+function showKey(saved) {
+  $('keySaved').hidden = !saved;
+  $('keyEntry').hidden = saved;
+  $('key').value = '';
+  $('key').type = 'password';
+}
+$('eye').onclick = () => { $('key').type = $('key').type === 'password' ? 'text' : 'password'; };
+$('change').onclick = () => { showKey(false); $('keyMsg').textContent = ''; $('key').focus(); };
+$('save').onclick = async () => {
+  const key = $('key').value.trim();
+  if (!key) { $('keyMsg').textContent = 'Paste a key first.'; return; }
+  $('keyMsg').textContent = 'Checking key…';
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': key } });
+    if (!res.ok) { $('keyMsg').textContent = `Key not accepted (error ${res.status}).`; return; }
+  } catch { $('keyMsg').textContent = 'Could not check the key. Check your connection.'; return; }
+  await chrome.storage.local.set({ key });
+  showKey(true);
+  $('keyMsg').textContent = '';
+};
 $('check').onclick = async () => {
   $('verdict').textContent = 'Checking…';
-  await chrome.storage.local.set({ key: $('key').value.trim() });
   rescan(true);
 };
 $('trust').onclick = async () => {

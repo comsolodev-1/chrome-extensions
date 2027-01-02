@@ -35,7 +35,7 @@ table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px}td{text-
 body.panel{width:auto;min-height:0;max-width:720px;margin:0 auto}.site{align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;font-weight:600;cursor:pointer}
 .site input{appearance:none;flex:none;width:38px;height:22px;padding:2px;border:0;border-radius:99px;background:var(--mute);cursor:pointer}
 .site input::before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}.site input:checked{background:var(--accent)}.site input:checked::before{transform:translateX(16px)}.site input:disabled{opacity:.5}
-body.panel{width:auto;max-width:720px;margin:0 auto}.panel #setup,.panel #theme,.panel .site{display:none}.settings{min-height:0}.settings #go,.settings #view,.settings #report,.settings #score,.settings #url{display:none}
+body.panel{width:auto;max-width:720px;margin:0 auto}.panel #setup,.panel #theme,.panel .site{display:none}.settings{min-height:0}.settings #go,.settings #view,.settings #actions,.settings #score,.settings #url{display:none}
 #gear{display:none;align-self:flex-start;padding:6px;color:var(--mute)}.panel #gear{display:flex}
 #gear[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--bg)}#gear svg{transition:transform .3s}#gear[aria-pressed=true] svg{transform:rotate(90deg)}#gear:active{transform:scale(.92)}
 #go.busy::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:spin .8s linear infinite}
@@ -56,5 +56,5 @@ body.panel{width:auto;max-width:720px;margin:0 auto}.panel #setup,.panel #theme,
 <p class="m">Saved keys are never shown again. They stay unencrypted in this browser.</p>
 <p class="m">An audit sends page text, a screenshot and the address to Google. The audit starts when the side panel opens.</p></details>
 <main id="view"></main>
-<p><button id="report" hidden>Download report</button></p>
+<p id="actions" hidden><button id="pdf">Save as PDF</button> <button id="report">Download HTML</button></p>
 <script src="popup.js"></script>

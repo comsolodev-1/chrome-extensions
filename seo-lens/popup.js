@@ -471,7 +471,20 @@ function follow(tab) {
   });
 }
 
+// Print view: shows the saved report and opens Chrome's print dialog
+function printReport() {
+  const doc = new DOMParser().parseFromString(localStorage.getItem("print") || "", "text/html");
+  document.documentElement.dataset.theme = "light";
+  document.head.replaceChildren(...doc.head.childNodes, el("style", "@media print{body{background:#fff;padding:0;max-width:none}.noprint{display:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}"));
+  document.body.replaceWith(doc.body);
+  const again = el("button", "Save as PDF", "noprint");
+  again.onclick = () => window.print();
+  document.body.prepend(again);
+  setTimeout(() => window.print(), 300);
+}
+
 (async () => {
+  if (params.has("print")) return printReport();
   if (!isPanel) return settings().catch(e => { $("host").textContent = `Error: ${e.message}`; });
   const ctx = {};
   $("gear").onclick = async () => {
@@ -498,7 +511,7 @@ function follow(tab) {
   $("sum").textContent = verdict(total);
   $("url").textContent = new URL(ctx.d.url).hostname;
   draw(view, ctx, result);
-  $("report").hidden = !result;
+  $("actions").hidden = !result;
 
   $("go").onclick = async () => {
     const k = localStorage.getItem("gkey") || "", ps = localStorage.getItem("pskey") || "";
@@ -511,7 +524,7 @@ function follow(tab) {
       result.at = Date.now();
       localStorage.setItem(store, JSON.stringify(result));
       draw(view, ctx, result);
-      $("report").hidden = false;
+      $("actions").hidden = false;
     } catch (e) { failed = true; view.prepend(el("p", e.message)); }
     idle("Run again", failed ? "Audit failed. The reason is shown below." : "✓ Audit finished");
     busy = false;
@@ -525,19 +538,29 @@ function follow(tab) {
   window.addEventListener("storage", e => { if (["gkey", "pskey"].includes(e.key) && !busy) $("go").click(); });
 
   $("report").onclick = () => {
+    const { name, html } = buildReport(document.documentElement.dataset.theme);
+    const a = el("a");
+    a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    a.download = `${name}.html`; a.click();
+  };
+  $("pdf").onclick = () => {
+    localStorage.setItem("print", buildReport("light").html);
+    chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?print") });
+  };
+  const buildReport = theme => {
     const page = document.implementation.createHTMLDocument("SEO report");
     const meta = page.createElement("meta"); meta.setAttribute("charset", "utf-8"); page.head.prepend(meta);
     const view2 = page.createElement("meta"); view2.name = "viewport"; view2.content = "width=device-width, initial-scale=1";
     page.head.append(view2, el("style", REPORT_CSS));
-    page.documentElement.dataset.theme = document.documentElement.dataset.theme;
+    page.documentElement.dataset.theme = theme;
     const body = el("div"); draw(body, ctx, result);
     body.querySelectorAll("button").forEach(b => b.remove());
     body.querySelectorAll("details").forEach(x => x.setAttribute("open", ""));
     body.id = "view";
     page.body.append(el("h1", "SEO report"), el("p", ctx.d.url), rings([["SEO score", total], ...(result?.psi?.scores || [])]), body);
-    const a = el("a");
-    a.href = URL.createObjectURL(new Blob(["<!doctype html>" + page.documentElement.outerHTML], { type: "text/html" }));
     const site = new URL(ctx.d.url).hostname.replace(/^www\./, "").replace(/(\.(com|net|org|gov|edu|co))?\.[a-z]{2,}$/, "");
-    a.download = `${site || "page"}-seo.html`; a.click();
+    const name = `${site || "page"}-seo`;
+    page.title = name; // Chrome suggests this as the PDF filename
+    return { name, html: "<!doctype html>" + page.documentElement.outerHTML };
   };
 })();

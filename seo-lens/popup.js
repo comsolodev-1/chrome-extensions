@@ -471,20 +471,70 @@ function follow(tab) {
   });
 }
 
-// Print view: shows the saved report and opens Chrome's print dialog
-function printReport() {
-  const doc = new DOMParser().parseFromString(localStorage.getItem("print") || "", "text/html");
-  document.documentElement.dataset.theme = "light";
-  document.head.replaceChildren(...doc.head.childNodes, el("style", "@media print{body{background:#fff;padding:0;max-width:none}.noprint{display:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}"));
-  document.body.replaceWith(doc.body);
-  const again = el("button", "Save as PDF", "noprint");
-  again.onclick = () => window.print();
-  document.body.prepend(again);
-  setTimeout(() => window.print(), 300);
+// Writes the PDF directly, so it downloads with no print dialog
+function makePdf({ d, checks, kw }, total, r) {
+  const pdf = new window.jspdf.jsPDF({ unit: "pt", format: "a4" });
+  const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), M = 48;
+  const color = { fail: [180, 68, 60], warn: [147, 102, 15], pass: [47, 122, 85], text: [43, 47, 54], mute: [100, 107, 118] };
+  let y = M;
+  const room = h => { if (y + h > H - M) { pdf.addPage(); y = M; } };
+  // The built-in font has no symbols or emoji, so swap what it can't draw
+  const clean = s => String(s ?? "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/…/g, "...").replace(/[^\x09\x0A\x20-\x7E\xA0-\xFF]/g, "?");
+  const text = (value, { size = 10, bold = false, tone = "text", indent = 0, gap = 4 } = {}) => {
+    pdf.setFont("helvetica", bold ? "bold" : "normal").setFontSize(size).setTextColor(...color[tone]);
+    for (const line of pdf.splitTextToSize(clean(value), W - 2 * M - indent)) {
+      room(size * 1.4); pdf.text(line, M + indent, y + size); y += size * 1.4;
+    }
+    y += gap;
+  };
+  const heading = value => { room(60); y += 10; text(value, { size: 13, bold: true, gap: 6 }); pdf.setDrawColor(227, 230, 234).setLineWidth(1).line(M, y - 3, W - M, y - 3); y += 4; };
+  const circles = scores => {
+    room(78);
+    const step = (W - 2 * M) / scores.length;
+    scores.forEach(([name, n], i) => {
+      const x = M + step * i + step / 2, tone = n >= 90 ? "pass" : n >= 50 ? "warn" : "fail";
+      pdf.setDrawColor(...color[tone]).setLineWidth(3).circle(x, y + 26, 22);
+      pdf.setFont("helvetica", "bold").setFontSize(13).setTextColor(...color.text).text(String(n), x, y + 31, { align: "center" });
+      pdf.setFont("helvetica", "normal").setFontSize(8).setTextColor(...color.mute).text(clean(name), x, y + 64, { align: "center" });
+    });
+    y += 78;
+  };
+
+  text("SEO report", { size: 22, bold: true });
+  text(d.url, { tone: "mute" });
+  text(new Date().toLocaleDateString(), { tone: "mute", gap: 12 });
+  circles([["SEO score", total], ...(r.psi?.scores || [])]);
+  const missing = [r.noAi && "No AI", !r.psi && "No PageSpeed"].filter(Boolean).join("  |  ");
+  if (missing) text(missing, { bold: true, tone: "warn" });
+  text(r.summary);
+  if (r.keyword) text("Target keyword: " + r.keyword, { tone: "mute" });
+
+  heading("Your plan");
+  r.plan.forEach((p, i) => {
+    room(50);
+    text(`${i + 1}. ${p.title}`, { size: 11, bold: true, gap: 1 });
+    text(`${p.impact} impact`, { size: 9, bold: true, tone: p.impact === "High" ? "fail" : p.impact === "Medium" ? "warn" : "pass", gap: 2 });
+    text(p.why, { tone: "mute", gap: p.fix ? 3 : 10 });
+    if (p.fix) text(p.fix, { size: 9, indent: 12, gap: 10 });
+  });
+  if (r.rewrite) { heading("Suggested title, description and H1"); [r.rewrite.title, r.rewrite.description, r.rewrite.h1].forEach(t => text(t)); }
+
+  if (r.noAi || !r.psi) {
+    heading("Page analysis");
+    circles(["Content", "Technical", "Social", "Speed"].map(n => [n, score(checks.filter(c => c.cat === n))]));
+    text(`${d.words.length} words, ${d.headings.length} headings, ${d.noAlt.length} of ${d.imgs} images without alt text, ${d.internal.length} internal and ${d.external} external links.`);
+    const phrases = kw.flat().slice(0, 12);
+    if (phrases.length) { heading("Repeated phrases"); phrases.forEach(x => text(`${x.k}: ${x.c} uses (also in: ${x.in})`, { gap: 1 })); }
+    if (d.headings.length) { heading("Heading outline"); d.headings.slice(0, 40).forEach(([n, t]) => text(`H${n}  ${t || "(empty)"}`, { indent: (n - 1) * 12, gap: 1 })); }
+    heading("All checks");
+    checks.forEach(c => text(`${label[c.status]} - ${c.name}: ${c.note}`, { tone: c.status === "pass" ? "mute" : c.status, gap: 2 }));
+  }
+  if (r.sources.length) { heading("Sources"); r.sources.forEach(s => text(`${s.title || ""} ${s.uri}`, { size: 9 })); }
+  if (r.skipped.length) text("Not included: " + r.skipped.join("; "), { tone: "mute" });
+  return pdf;
 }
 
 (async () => {
-  if (params.has("print")) return printReport();
   if (!isPanel) return settings().catch(e => { $("host").textContent = `Error: ${e.message}`; });
   const ctx = {};
   $("gear").onclick = async () => {
@@ -544,8 +594,8 @@ function printReport() {
     a.download = `${name}.html`; a.click();
   };
   $("pdf").onclick = () => {
-    localStorage.setItem("print", buildReport("light").html);
-    chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?print") });
+    const { name } = buildReport("light");
+    makePdf(ctx, total, result).save(`${name}.pdf`);
   };
   const buildReport = theme => {
     const page = document.implementation.createHTMLDocument("SEO report");

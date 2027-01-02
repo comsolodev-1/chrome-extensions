@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SEO Lens",
-  "version": "9.5",
+  "version": "9.6",
   "description": "Check the on-page SEO of any site you visit.",
   "permissions": ["activeTab", "scripting", "sidePanel", "storage"],
   "host_permissions": ["<all_urls>"],

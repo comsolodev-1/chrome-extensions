@@ -239,6 +239,7 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 .item p{margin:6px 0 0;color:var(--mute)}
 pre{white-space:pre-wrap;background:var(--page);border-radius:6px;padding:10px 12px;margin:10px 0 0;font:12px/1.5 Consolas,monospace}
 a{color:var(--accent)}
+.scope{border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:6px;background:var(--bg);padding:8px 12px;font-size:13px}
 .more>summary{display:none}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}td{text-align:left;vertical-align:top;padding:5px 8px 5px 0;border-top:1px solid var(--line)}
 .local .item{break-inside:auto}.local .rings{margin-bottom:10px}`;
@@ -382,8 +383,9 @@ function analysis({ d, checks, kw }) {
 }
 
 // One output: scores, verdict, plan and one rewrite
+const SCOPE = "This audit covers only the page open in this tab, not the full site. A few linked pages are sampled for link checks and comparison.";
 function draw(v, ctx, r) {
-  v.replaceChildren();
+  v.replaceChildren(el("p", SCOPE, "scope"));
   if (!r) { v.append(el("p", "Run the audit to get your plan.", "m")); return; }
   if (r.noAi) v.append(el("span", "No AI", "badge"));
   if (!r.psi) v.append(el("span", "No PageSpeed", "badge"));
@@ -502,7 +504,8 @@ function makePdf({ d, checks, kw }, total, r) {
 
   text("SEO report", { size: 22, bold: true });
   text(d.url, { tone: "mute" });
-  text(new Date().toLocaleDateString(), { tone: "mute", gap: 12 });
+  text(new Date().toLocaleDateString(), { tone: "mute", gap: 8 });
+  text(SCOPE, { bold: true, tone: "warn", gap: 12 });
   circles([["SEO score", total], ...(r.psi?.scores || [])]);
   const missing = [r.noAi && "No AI", !r.psi && "No PageSpeed"].filter(Boolean).join("  |  ");
   if (missing) text(missing, { bold: true, tone: "warn" });
@@ -567,7 +570,7 @@ function makePdf({ d, checks, kw }, total, r) {
     const k = localStorage.getItem("gkey") || "", ps = localStorage.getItem("pskey") || "";
     busy = true;
     const step = working("Starting audit");
-    if (!result) view.replaceChildren(el("p", "Auditing this page. This can take a minute or two.", "m"));
+    if (!result) view.replaceChildren(el("p", SCOPE, "scope"), el("p", "Auditing this page. This can take a minute or two.", "m"));
     let failed = false;
     try {
       result = await audit(ctx, k, ps, step);

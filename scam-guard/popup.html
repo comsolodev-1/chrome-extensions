@@ -1,21 +1,42 @@
 <!doctype html>
 <meta charset="utf-8">
 <style>
-  body{width:310px;margin:0;font:14px/1.45 system-ui;color:#17212b;background:#fff}
-  header{padding:16px;color:#fff;background:#475569}
-  h1{margin:0;font-size:20px}
-  main{padding:14px 16px}
-  ul{padding-left:18px;margin:0 0 10px}
-  button,select,input[type=password]{width:100%;box-sizing:border-box;margin:4px 0;padding:8px;font:inherit}
-  label{display:block;margin-top:8px}
-  .safe{background:#1d7a4f}.caution{background:#8a5200}.danger{background:#c0262d}
+:root{color-scheme:light;--bg:#eef0fb;--card:#fff;--ink:#181a35;--mute:#636784;--line:#dcdff2;--accent:#5b46e8}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1024;--card:#1b1d3a;--ink:#eef0ff;--mute:#a3a7cc;--line:#31345c;--accent:#7c6cff}
+body{width:340px;margin:0;font:14px/1.5 system-ui;background:var(--bg);color:var(--ink)}
+header{--a:#334155;--b:#64748b;display:flex;gap:14px;align-items:center;padding:20px 16px;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));border-radius:0 0 22px 22px}
+header.safe{--a:#065f46;--b:#0f9f6e}header.caution{--a:#92400e;--b:#c26a05}header.danger{--a:#991b1b;--b:#e11d48}
+header svg{flex:none;width:52px;height:52px;fill:rgba(255,255,255,.18);stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+header path.mark{fill:none;display:none}
+header:not(.danger,.caution,.safe) .safe-m,header.safe .safe-m,header.caution .warn-m,header.danger .warn-m{display:block}
+h1{margin:0;font-size:20px}#site{opacity:.85;word-break:break-all}
+main{padding:12px}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+ul{margin:0;padding-left:18px}ul:empty::after{content:"Nothing suspicious found here.";color:var(--mute)}ul:empty{padding:0}
+button,select,input:not([type=checkbox]){box-sizing:border-box;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+button{cursor:pointer;font-weight:600}
+#check,#save{width:100%;border:0;color:#fff;background:var(--accent);margin-bottom:8px}
+#trust,#change,select,#key{width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+summary{cursor:pointer;font-weight:600}
+label{display:block;margin-top:10px}
+.row{display:flex;gap:10px;justify-content:space-between;align-items:center}
+#ai{appearance:none;flex:none;width:40px;height:22px;border-radius:11px;background:var(--line);position:relative;cursor:pointer}
+#ai::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+#ai:checked{background:var(--accent)}#ai:checked::after{left:21px}
+small,#keyMsg{color:var(--mute)}
 </style>
-<header id="head"><h1 id="verdict">Checking…</h1><div id="site"></div></header>
+<header id="head">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z"/><path class="mark safe-m" d="M8 12l3 3 5-6"/><path class="mark warn-m" d="M12 7v6M12 16.5v.1"/></svg>
+  <div><h1 id="verdict">Checking…</h1><div id="site"></div></div>
+</header>
 <main>
-  <ul id="reasons"></ul>
+  <section><ul id="reasons"></ul></section>
   <button id="check">Check with AI</button>
   <button id="trust">Trust this site</button>
-  <label><input type="checkbox" id="ai"> Auto AI check on suspicious or login pages</label>
+  <section style="margin-top:10px"><label class="row" style="margin:0">Auto AI check on risky pages <input type="checkbox" id="ai"></label></section>
+  <details><summary>Settings</summary>
+  <label>Theme <select id="theme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <label>Model <select id="model">
     <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (fast)</option>
     <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash-Lite</option>
@@ -31,5 +52,6 @@
   <div id="keySaved" hidden><p>API key saved.</p><button id="change">Change key</button></div>
   <p id="keyMsg" role="status"></p>
   <small>AI checks send the page address, title and some page text to Google.</small>
+</details>
 </main>
 <script src="popup.js"></script>

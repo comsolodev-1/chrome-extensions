@@ -20,10 +20,12 @@ const rescan = force => chrome.tabs.sendMessage(tab.id, { type: 'rescan', force 
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   host = tab.url?.startsWith('http') ? new URL(tab.url).hostname : '';
   $('site').textContent = host;
-  const s = await chrome.storage.local.get(['ai', 'model', 'key']);
+  const s = await chrome.storage.local.get(['ai', 'model', 'key', 'theme']);
   $('ai').checked = !!s.ai;
   if (s.model) $('model').value = s.model;
   showKey(!!s.key);
+  $('theme').value = s.theme || 'auto';
+  applyTheme();
   const saved = (await chrome.storage.session.get('tab' + tab.id))['tab' + tab.id];
   saved ? show(saved) : rescan(false);
 })();
@@ -60,3 +62,11 @@ $('trust').onclick = async () => {
   if (host && !trusted.includes(host)) await chrome.storage.local.set({ trusted: [...trusted, host] });
   rescan(false);
 };
+
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const t = $('theme').value;
+  document.documentElement.dataset.theme = t === 'auto' ? (darkMode.matches ? 'dark' : 'light') : t;
+}
+darkMode.onchange = applyTheme;
+$('theme').onchange = () => { applyTheme(); chrome.storage.local.set({ theme: $('theme').value }); };
